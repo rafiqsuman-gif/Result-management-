@@ -628,6 +628,14 @@
   .stu-table .data-table th, .stu-table .data-table td { border: 1px solid #e3e6f3; }
   .stu-table .data-table thead th { border-bottom: 2px solid #c7cdf0; }
   :root[data-theme="dark"] .stu-table .data-table th, :root[data-theme="dark"] .stu-table .data-table td { border-color: #2a3058; }
+  /* ল্যাপটপ/বড় পর্দা: ৮টি কার্ড এক সারিতে */
+  @media (min-width: 1000px) {
+    .stu-stats { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 0.55rem; }
+    .stu-stat { flex-direction: column; align-items: flex-start; gap: 0.35rem; padding: 0.65rem 0.7rem; border-radius: 16px; }
+    .stu-stat .ss-ic { width: 38px; height: 38px; font-size: 1.25rem; border-radius: 12px; }
+    .stu-stat b { font-size: 1.35rem; }
+    .stu-stat small { font-size: 0.8rem; line-height: 1.25; }
+  }
   @media (max-width: 760px) {
     .stu-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .stu-hero h2 { font-size: 1.3rem; }
