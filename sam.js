@@ -30,9 +30,12 @@
   const subjectsOf = cls => getCompulsorySubjects(cls);
   const coOf = cls => getCoSubjects(cls);
   const isCo = () => coOf(ui.cls).some(x => x.id === ui.subject);
+  const curSub = () => subjectsOf(ui.cls).concat(coOf(ui.cls)).find(x => x.id === ui.subject);
+  const half = () => { const x = curSub(); return !!(x && x.full && x.full < 100); }; // ৫০ নম্বরের আবশ্যিক বিষয় (হাতে-এন্ট্রি, ধারাবাহিক+সামষ্টিক)
+  const isMan = () => isCo() || half();
   const SENIOR = { math: 'প্রাথমিক গণিত' };
   const subName = s => (ui.cls >= 3 && SENIOR[s.id]) || s.name;
-  const maxes = cls => isCo() ? { c: 50, s: 50 } : (cls <= 2 ? { c: 50, s: 50 } : { c: 30, s: 70 });
+  const maxes = cls => isCo() ? { c: 50, s: 50 } : (half() ? { c: contMaxFor(cls, curSub()), s: summMaxFor(cls, curSub()) } : (cls <= 2 ? { c: 50, s: 50 } : { c: 30, s: 70 }));
   const key = stu => `${stu.id}_${ui.term}`;
   function entry(stu, sub, create) {
     let r = data.results[key(stu)];
@@ -148,21 +151,21 @@
     return { v: abs ? null : numericMark(e.summative, e.summativeAbsent), abs };
   }
   function absLabel(c, s) {
-    if (!isCo()) return s.abs ? 'অনুপস্থিত' : 'উপস্থিত';
+    if (!isMan()) return s.abs ? 'অনুপস্থিত' : 'উপস্থিত';
     if (c.abs && s.abs) return 'উভয়ে অনুপস্থিত'; if (c.abs) return 'ধারাবাহিকে অনু.'; if (s.abs) return 'সামষ্টিকে অনু.'; return 'উপস্থিত';
   }
   function totalOf(c, s) { if (c.v === null && s.v === null) return null; return (c.v || 0) + (s.v || 0); }
   function rowHtml(stu, r) {
-    const co = isCo(), cTh = getContPassThreshold(ui.cls), sTh = getSummPassThreshold(ui.cls), mx = maxes(ui.cls);
+    const co = isMan(), cTh = getContPassThreshold(ui.cls, curSub()), sTh = getSummPassThreshold(ui.cls, curSub()), mx = maxes(ui.cls);
     const c = contInfo(stu), s = summInfo(stu), tot = totalOf(c, s), q = quals(stu, false);
-    const bad = co ? (tot !== null && tot > 50) : ((c.v !== null && c.v < cTh) || (s.v !== null && s.v < sTh));
+    const bad = isCo() ? (tot !== null && tot > 50) : ((c.v !== null && c.v < cTh) || (s.v !== null && s.v < sTh));
     let h = `<tr data-id="${stu.id}" class="${(c.abs || s.abs) ? 'abrow' : ''}"><td class="sc-r">${bn(stu.roll)}</td><td class="sc-n"><button class="sam-name" title="${esc(stu.name)} — পুরো ফর্ম খুলুন">${esc(stu.name)}</button></td>`;
     if (co) {
       h += `<td class="sc-in${c.abs ? ' abs' : ''}" data-k="cin"><input class="sam-cell" type="text" inputmode="decimal" autocomplete="off" data-r="${r}" data-c="0" data-k="c" value="${c.abs ? '' : cellStr(c.v)}" ${c.abs ? 'disabled placeholder="অনু."' : ''} aria-label="${esc(stu.name)} — ধারাবাহিক"></td>`;
     } else {
       h += `<td class="sc-auto${c.abs ? ' abs' : ''}${c.v !== null && c.v < cTh ? ' low' : ''}" data-k="c">${c.abs ? 'অনু.' : bn(c.v)}</td>`;
     }
-    h += `<td class="sc-in${s.abs ? ' abs' : ''}${!co && s.v !== null && s.v < sTh ? ' low' : ''}"><input class="sam-cell" type="text" inputmode="decimal" autocomplete="off" data-r="${r}" data-c="1" data-k="s" value="${s.abs ? '' : cellStr(s.v)}" ${s.abs ? 'disabled placeholder="অনু."' : ''} aria-label="${esc(stu.name)} — সামষ্টিক"></td>`;
+    h += `<td class="sc-in${s.abs ? ' abs' : ''}${!isCo() && s.v !== null && s.v < sTh ? ' low' : ''}"><input class="sam-cell" type="text" inputmode="decimal" autocomplete="off" data-r="${r}" data-c="1" data-k="s" value="${s.abs ? '' : cellStr(s.v)}" ${s.abs ? 'disabled placeholder="অনু."' : ''} aria-label="${esc(stu.name)} — সামষ্টিক"></td>`;
     h += `<td class="sc-tot${bad ? ' bad' : ''}" data-k="t">${tot === null ? '—' : bn(tot)}</td>`;
     h += `<td class="sc-abs" data-k="a"><span class="sam-sel${(co ? (c.abs || s.abs) : s.abs) ? ' off' : ''}" data-a="1">${absLabel(c, s)} <i>▾</i></span></td>`;
     const wd = workingDays();
@@ -176,12 +179,12 @@
   }
   function renderGrid() {
     const w = $('samGridWrap'), list = studentsOf(ui.cls), m = maxes(ui.cls);
-    const co = isCo();
-    $('samScheme').textContent = co ? 'সহ-পাঠ্যক্রমিক: ধারাবাহিক + সামষ্টিক = সর্বোচ্চ ৫০ (পাস/ফেল নেই)' : `সামষ্টিক সর্বোচ্চ ${bnDigits(m.s)} · সামষ্টিক পাস ${bnDigits(getSummPassThreshold(ui.cls))} · ধারাবাহিক পাস ${bnDigits(getContPassThreshold(ui.cls))}`;
+    const co = isMan();
+    $('samScheme').textContent = isCo() ? 'সহ-পাঠ্যক্রমিক: ধারাবাহিক + সামষ্টিক = সর্বোচ্চ ৫০ (পাস/ফেল নেই)' : `${half() ? 'পূর্ণমান ৫০ · ধারাবাহিক সর্বোচ্চ ' + bnDigits(m.c) + ' · ' : ''}সামষ্টিক সর্বোচ্চ ${bnDigits(m.s)} · সামষ্টিক পাস ${bnDigits(getSummPassThreshold(ui.cls, curSub()))} · ধারাবাহিক পাস ${bnDigits(getContPassThreshold(ui.cls, curSub()))}`;
     $('samAutoTag').style.display = co ? 'none' : '';
     if (!list.length) { w.innerHTML = `<div class="sam-empty">${CLASS_NAMES[ui.cls]}-এ কোনো সক্রিয় শিক্ষার্থী নেই।<br>আগে "শিক্ষার্থী" ট্যাব থেকে শিক্ষার্থী যোগ করুন।</div>`; return; }
     let h = '<table class="sam-xl" id="samGrid"><thead><tr class="grp"><th class="sc-r g0"></th><th class="sc-n g0"></th><th colspan="5" class="g0"></th><th colspan="' + (QUALITY_FIELDS.length + 1) + '" class="gq">🌟 ব্যক্তিগত ও সামাজিক গুণাবলী</th></tr><tr>';
-    h += `<th class="sc-r">রোল</th><th class="sc-n">নাম</th><th>ধারাবাহিক<small>${co ? '(সর্বোচ্চ ৫০)' : '(' + bn(m.c) + ') স্বয়ংক্রিয়'}</small></th><th>সামষ্টিক<small>(${bn(m.s)})</small></th><th>মোট<small>(${co ? '৫০' : '১০০'})</small></th><th>${co ? 'অনুপস্থিতি' : 'সামষ্টিক<br>অনুপস্থিতি'}</th><th>উপস্থিতি<small id="samWdHead"></small></th>`;
+    h += `<th class="sc-r">রোল</th><th class="sc-n">নাম</th><th>ধারাবাহিক<small>${isCo() ? '(সর্বোচ্চ ৫০)' : (co ? '(' + bn(m.c) + ')' : '(' + bn(m.c) + ') স্বয়ংক্রিয়')}</small></th><th>সামষ্টিক<small>(${bn(m.s)})</small></th><th>মোট<small>(${isCo() ? '৫০' : (half() ? '৫০' : '১০০')})</small></th><th>${co ? 'অনুপস্থিতি' : 'সামষ্টিক<br>অনুপস্থিতি'}</th><th>উপস্থিতি<small id="samWdHead"></small></th>`;
     QUALITY_FIELDS.forEach((f, i) => { h += `<th class="${i === 0 ? 'first' : ''}">${esc(f.label.replace(/^[ক-হ]\.\s*/, ''))}</th>`; });
     h += '<th class="last">বিশেষ পারদর্শিতা</th></tr></thead><tbody>';
     list.forEach((s, r) => { h += rowHtml(s, r); });
@@ -191,17 +194,17 @@
   function refreshHead() { const el = $('samWdHead'); if (el) { const v = workingDays(); el.textContent = v != null ? `(${bn(v)} দিন)` : '(কার্যদিবস দিন)'; } }
   function updateFooter() {
     const list = studentsOf(ui.cls); let cs = 0, cn = 0, ss = 0, sn = 0, ts = 0, tn = 0, ab = 0;
-    list.forEach(stu => { const c = contInfo(stu), s = summInfo(stu), t = totalOf(c, s); if (c.v !== null) { cs += c.v; cn++; } if (s.v !== null) { ss += s.v; sn++; } if (t !== null) { ts += t; tn++; } if (s.abs || (isCo() && c.abs)) ab++; });
+    list.forEach(stu => { const c = contInfo(stu), s = summInfo(stu), t = totalOf(c, s); if (c.v !== null) { cs += c.v; cn++; } if (s.v !== null) { ss += s.v; sn++; } if (t !== null) { ts += t; tn++; } if (s.abs || (isMan() && c.abs)) ab++; });
     const set = (f, txt) => { const el = document.querySelector('#samGrid tfoot [data-f="' + f + '"]'); if (el) el.textContent = txt; };
     set('c', cn ? bn(cs / cn) : ''); set('s', sn ? bn(ss / sn) : ''); set('t', tn ? bn(ts / tn) : ''); set('a', ab ? bnDigits(ab) + ' জন' : '');
   }
   function refreshRow(tr) {
     const stu = data.students.find(x => x.id === tr.dataset.id); if (!stu) return;
-    const co = isCo(), cTh = getContPassThreshold(ui.cls), sTh = getSummPassThreshold(ui.cls);
+    const co = isMan(), cTh = getContPassThreshold(ui.cls, curSub()), sTh = getSummPassThreshold(ui.cls, curSub());
     const c = contInfo(stu), s = summInfo(stu), tot = totalOf(c, s);
-    const bad = co ? (tot !== null && tot > 50) : ((c.v !== null && c.v < cTh) || (s.v !== null && s.v < sTh));
+    const bad = isCo() ? (tot !== null && tot > 50) : ((c.v !== null && c.v < cTh) || (s.v !== null && s.v < sTh));
     tr.classList.toggle('abrow', c.abs || s.abs);
-    const sc = tr.querySelector('input[data-k="s"]').closest('td'); sc.classList.toggle('abs', s.abs); sc.classList.toggle('low', !co && s.v !== null && s.v < sTh);
+    const sc = tr.querySelector('input[data-k="s"]').closest('td'); sc.classList.toggle('abs', s.abs); sc.classList.toggle('low', !isCo() && s.v !== null && s.v < sTh);
     const inp = sc.querySelector('input'); inp.disabled = s.abs; inp.placeholder = s.abs ? 'অনু.' : ''; if (s.abs) inp.value = '';
     if (co) { const ci = tr.querySelector('input[data-k="c"]'), ct = ci.closest('td'); ct.classList.toggle('abs', c.abs); ci.disabled = c.abs; ci.placeholder = c.abs ? 'অনু.' : ''; if (c.abs) ci.value = ''; }
     else { const ca = tr.querySelector('[data-k="c"]'); ca.classList.toggle('abs', c.abs); ca.classList.toggle('low', c.v !== null && c.v < cTh); ca.textContent = c.abs ? 'অনু.' : bn(c.v); }
@@ -279,7 +282,7 @@
       if (e.target.closest('.sam-name')) { openDetail(stu); return; }
       const sel = e.target.closest('.sam-sel');
       if (sel) {
-        const co = isCo(), c0 = contInfo(stu), s0 = summInfo(stu);
+        const co = isMan(), c0 = contInfo(stu), s0 = summInfo(stu);
         const apply = v => {
           const e2 = entry(stu, ui.subject, true);
           const ca = v === 'c' || v === 'b', sa = v === 'a' || v === 'b';

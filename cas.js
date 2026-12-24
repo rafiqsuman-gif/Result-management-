@@ -28,7 +28,7 @@
   /* ---------- শ্রেণি অনুযায়ী কাঠামো ---------- */
   const fieldMax = cls => cls <= 2 ? [20, 5, 5, 20] : [10, 5, 5, 10];
   const contMax = cls => fieldMax(cls).reduce((a, b) => a + b, 0);       // ৫০ / ৩০ (রেজাল্ট এন্ট্রির ধারাবাহিক পূর্ণমানের সমান)
-  const subjectsOf = cls => getCompulsorySubjects(cls);
+  const subjectsOf = cls => getCompulsorySubjects(cls).filter(x => !x.full || x.full >= 100); // ৫০ নম্বরের বিষয় (স্বাস্থ্য/শিল্পকলা) সামষ্টিক পেইজে হাতে-এন্ট্রি হয়
   function subjName(cls, sub) { return cls >= 3 && SENIOR_LABEL[sub.id] ? SENIOR_LABEL[sub.id] : sub.name; }
   const studentsOf = cls => data.students.filter(s => s.class == cls && isActiveStudent(s)).sort((a, b) => a.roll - b.roll);
 

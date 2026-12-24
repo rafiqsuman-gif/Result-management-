@@ -670,3 +670,16 @@
   .sf-namefields { flex: 1; min-width: 0; }
   :root[data-theme="dark"] .sf-photo-box { background: #1f2547; }
 }
+
+/* মেধাতালিকা কার্ড (রিপোর্ট পেইজ) */
+@media screen {
+  .merit-card { background: var(--card-bg, #fff); border: 1px solid var(--border, #e5e7f3); border-radius: 16px; padding: 0.8rem 1rem; margin-bottom: 1rem; box-shadow: 0 4px 14px rgba(55,48,163,0.08); }
+  .merit-top { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.6rem; }
+  .merit-ttl b { display: block; font-size: 1.1rem; }
+  .merit-ttl small { color: #64748b; }
+  .merit-btns { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.5rem; }
+  .merit-btn { border: 0; border-radius: 12px; padding: 0.65rem 0.4rem; font-weight: 700; font-size: 0.95rem; cursor: pointer; color: #fff; background: linear-gradient(135deg, #4f46e5, #6366f1); box-shadow: 0 4px 10px rgba(79,70,229,0.3); }
+  .merit-btn:active { transform: scale(0.97); }
+  @media (max-width: 600px) { .merit-btns { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  :root[data-theme="dark"] .merit-card { background: var(--card-bg); border-color: #2a3058; }
+}

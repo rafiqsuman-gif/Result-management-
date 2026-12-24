@@ -27,13 +27,11 @@ const SUBJECTS = {
       { id: 'math', name: 'গণিত' },
       { id: 'bangladesh', name: 'বাংলাদেশ ও বিশ্বপরিচয়' },
       { id: 'science', name: 'প্রাথমিক বিজ্ঞান' },
-      { id: 'religion', name: 'ধর্ম ও নৈতিক শিক্ষা' }
+      { id: 'religion', name: 'ধর্ম ও নৈতিক শিক্ষা' },
+      { id: 'health', name: 'শারীরিক ও মানসিক স্বাস্থ্য', full: 50 },
+      { id: 'arts', name: 'শিল্পকলা', full: 50 }
     ],
-    co: [
-      { id: 'fine_arts', name: 'চারু ও কারুকলা' },
-      { id: 'health', name: 'শারীরিক ও মানসিক স্বাস্থ্য' },
-      { id: 'arts', name: 'শিল্পকলা' }
-    ]
+    co: []
   }
 };
 
@@ -1054,8 +1052,8 @@ function onResultStudentChange() {
     const marks = existing[sub.id] || { continuous: '', summative: '' };
     const isComp = badge === 'comp';
     const maxMark = isComp ? 100 : 50;
-    const contMax = isComp ? (clsN <= 2 ? 50 : 30) : null;
-    const summMax = isComp ? (clsN <= 2 ? 50 : 70) : null;
+    const contMax = isComp ? contMaxFor(clsN, sub) : null;
+    const summMax = isComp ? summMaxFor(clsN, sub) : null;
     const contAbsent = isAbsentMark(marks.continuous, marks.continuousAbsent);
     const summAbsent = isAbsentMark(marks.summative, marks.summativeAbsent);
     const contVal = contAbsent ? '' : (marks.continuous != null && marks.continuous !== '' ? marks.continuous : '');
@@ -1064,7 +1062,7 @@ function onResultStudentChange() {
       <div class="re-f">
         <label class="re-lbl" for="${kind}_${sub.id}">${label}</label>
         <div class="re-box${absent ? ' dis' : ''}">
-          <input type="number" inputmode="decimal" min="0" max="${maxMark}" step="0.5" id="${kind}_${sub.id}"
+          <input type="number" inputmode="decimal" min="0" max="${(isComp && sub.full && mx) ? mx : maxMark}" step="0.5" id="${kind}_${sub.id}"
                  value="${val}" placeholder="—" ${absent ? 'disabled' : ''} oninput="updateSubjectCard('${sub.id}')" />
           ${mx ? `<span class="re-mx">/${bnDigits(mx)}</span>` : ''}
         </div>
@@ -1117,10 +1115,10 @@ function onResultStudentChange() {
     : '—';
 
   grid.innerHTML =
-    `<div class="subject-group-label re-grp">আবশ্যিক বিষয় <small>পূর্ণমান ১০০ · রেজাল্টভুক্ত</small></div>` +
+    `<div class="subject-group-label re-grp">আবশ্যিক বিষয় <small>মোট পূর্ণমান ${bnDigits(compulsoryFull(clsN))} · রেজাল্টভুক্ত</small></div>` +
     compulsory.map(s => cardHtml(s, 'comp')).join('') +
-    `<div class="subject-group-label co re-grp">সহ-পাঠ্যক্রমিক বিষয় <small>পূর্ণমান ৫০ · রেজাল্টে যোগ হয় না</small></div>` +
-    coSubjects.map(s => cardHtml(s, 'co')).join('') +
+    (coSubjects.length ? `<div class="subject-group-label co re-grp">সহ-পাঠ্যক্রমিক বিষয় <small>পূর্ণমান ৫০ · রেজাল্টে যোগ হয় না</small></div>` +
+    coSubjects.map(s => cardHtml(s, 'co')).join('') : '') +
     `<div class="subject-group-label qualities-label re-grp">ব্যক্তিগত ও সামাজিক গুণাবলী</div>` +
     `<div class="qualities-form">
       <div class="quality-field attendance-field">
@@ -1178,7 +1176,8 @@ function updateSubjectCard(subId, skipProgress) {
   const cEl = document.getElementById(`cont_${subId}`), sEl = document.getElementById(`summ_${subId}`);
   const cAbs = document.getElementById(`cont_abs_${subId}`).checked, sAbs = document.getElementById(`summ_abs_${subId}`).checked;
   const c = cEl.value === '' ? null : parseFloat(cEl.value), s = sEl.value === '' ? null : parseFloat(sEl.value);
-  const cTh = getContPassThreshold(cls), sTh = getSummPassThreshold(cls);
+  const subObj = getSubjectsForClass(cls).find(x => x.id === subId);
+  const cTh = getContPassThreshold(cls, subObj), sTh = getSummPassThreshold(cls, subObj);
   cEl.closest('.re-box').classList.toggle('dis', cAbs);
   sEl.closest('.re-box').classList.toggle('dis', sAbs);
   cEl.closest('.re-box').classList.toggle('low', isComp && !cAbs && c != null && c < cTh);
@@ -1187,7 +1186,7 @@ function updateSubjectCard(subId, skipProgress) {
   const filled = (cAbs || c != null) && (sAbs || s != null);
   const any = cAbs || sAbs || c != null || s != null;
   const total = (cAbs ? 0 : (c || 0)) + (sAbs ? 0 : (s || 0));
-  const full = isComp ? (cls <= 2 ? 100 : 100) : 50;
+  const full = isComp ? subFull(subObj) : 50;
   const pill = card.querySelector('.re-pill'), tb = card.querySelector('.re-tot b');
   card.classList.remove('pass', 'fail');
   card.querySelector('.re-bar i').style.width = Math.min(100, total / full * 100) + '%';
@@ -1297,6 +1296,102 @@ function clearResultForm() {
   updateEntryProgress();
 }
 
+// ========== মেধাতালিকা (শ্রেণিভিত্তিক) ==========
+async function printMeritList(clsArg) {
+  const cls = parseInt(clsArg);
+  const termEl = document.getElementById('meritTerm');
+  const term = termEl ? termEl.value : '3';
+  const peers = data.students.filter(s => parseInt(s.class) === cls && isActiveStudent(s));
+  if (!peers.length) { showToast(CLASS_NAMES[cls] + '-এ কোনো সক্রিয় শিক্ষার্থী নেই', 'warning'); return; }
+  const full = compulsoryFull(cls);
+  const rows = peers.map(s => {
+    const st = getStudentCompulsoryStats(s.id, term, cls);
+    const v = getStudentRankValue(s.id, term, cls);
+    const avg = String(term) === '3' ? getStudentFinalCombinedAvg(s.id, cls).avg : st.avg;
+    return { s, v, avg, st };
+  });
+  const byRoll = (a, b) => (parseInt(a.s.roll) || 0) - (parseInt(b.s.roll) || 0);
+  const scored = rows.filter(r => r.v != null).sort((a, b) => (b.v - a.v) || byRoll(a, b));
+  let rank = 1;
+  scored.forEach((r, i) => { if (i > 0 && r.v < scored[i - 1].v) rank = i + 1; r.rank = rank; });
+  const list = scored.concat(rows.filter(r => r.v == null).sort(byRoll));
+  if (!scored.length) { showToast('এই প্রান্তিকে এখনো কোনো ফলাফল এন্ট্রি হয়নি', 'warning'); return; }
+
+  const ROWS = 22;
+  const pages = [];
+  for (let i = 0; i < list.length; i += ROWS) pages.push(list.slice(i, i + ROWS));
+  const fmt = (v, dec) => v == null ? '—' : bnDigits(dec ? v.toFixed(1) : String(+v.toFixed(1)));
+  const rowHtml = r => {
+    const lvl = r.avg != null ? getAchievementLevel(r.avg) : '—';
+    const res = r.st.isPass === null ? '—' : (r.st.isPass ? 'কৃতকার্য' : 'অকৃতকার্য');
+    return '<tr>' +
+      `<td><div class="c"><b>${r.rank != null ? bnDigits(r.rank) : '—'}</b></div></td>` +
+      `<td><div class="c">${bnDigits(r.s.roll)}</div></td>` +
+      `<td class="l"><div class="c fit">${escH(r.s.name)}</div></td>` +
+      `<td><div class="c">${fmt(r.v)}</div></td>` +
+      `<td><div class="c">${fmt(r.avg, true)}</div></td>` +
+      `<td><div class="c fit">${lvl}</div></td>` +
+      `<td class="${r.st.isPass === false ? 'fl' : ''}"><div class="c">${res}</div></td></tr>`;
+  };
+  const termName = TERM_NAMES[term] || '';
+  const noteTxt = String(term) === '3'
+    ? 'চূড়ান্ত মূল্যায়ন: মোট নম্বর = ১ম, ২য় ও চূড়ান্ত প্রান্তিকের মোট নম্বরের গড় (যে প্রান্তিকে অংশগ্রহণ করেনি তা ধরা হয়নি)।'
+    : 'মোট নম্বর = নির্বাচিত প্রান্তিকে আবশ্যিক বিষয়ের মোট নম্বর।';
+  const html = pages.map((pg, pi) => `
+    <div class="ml">
+      <div class="ml-head"><h1>${escH(schoolInfo.name || '')}</h1><p>${[escH(schoolInfo.address || ''), schoolInfo.year ? 'শিক্ষাবর্ষ: ' + escH(schoolInfo.year) : ''].filter(Boolean).join(' | ')}</p></div>
+      <div class="ml-title"><span>🏆 মেধাতালিকা — ${CLASS_NAMES[cls]}</span><span>${termName}</span></div>
+      <table>
+        <colgroup><col style="width:11%"><col style="width:9%"><col style="width:33%"><col style="width:14%"><col style="width:10%"><col style="width:12%"><col style="width:11%"></colgroup>
+        <thead><tr>${['মেধাক্রম', 'রোল', 'শিক্ষার্থীর নাম', `মোট নম্বর (${bnDigits(full)})`, 'গড় (%)', 'অর্জিত মাত্রা', 'ফলাফল'].map(t => `<th><div class="c fit">${t}</div></th>`).join('')}</tr></thead>
+        <tbody>${pg.map(rowHtml).join('')}</tbody>
+      </table>
+      ${pi === pages.length - 1 ? `<div class="ml-note">${noteTxt} মোট সক্রিয় শিক্ষার্থী: ${bnDigits(peers.length)} জন।</div>
+      <div class="ml-foot"><div class="sig"><div class="line"></div>শ্রেণি শিক্ষক</div><div class="sig"><div class="line"></div>প্রধান শিক্ষক</div></div>` : `<div class="ml-note">পাতা ${bnDigits(pi + 1)} / ${bnDigits(pages.length)}</div>`}
+    </div>`).join('');
+
+  await whenAnnualFontReady();
+  const printArea = document.getElementById('printArea');
+  printArea.innerHTML = html;
+  let style = document.getElementById('tempPrintStyle');
+  if (style) style.remove();
+  style = document.createElement('style');
+  style.id = 'tempPrintStyle';
+  const P = '#printArea';
+  style.textContent = `
+    @page { size: A4 portrait; margin: 8mm; }
+    html, body { height: auto !important; min-height: 0 !important; overflow: visible !important; margin: 0 !important; padding: 0 !important; background: #fff !important; }
+    body > *:not(#printArea) { display: none !important; }
+    ${P} { display: block !important; position: static !important; width: 194mm !important; margin: 0 !important; padding: 0 !important; }
+    ${P} .ml { width: 100% !important; font-family: 'AcKalpurush','Kalpurush','Nikosh','Noto Sans Bengali',sans-serif !important; color: #000 !important; background: #fff !important; }
+    ${P} .ml + .ml { page-break-before: always !important; break-before: page !important; }
+    ${P} .ml * { font-family: inherit !important; box-sizing: border-box !important; }
+    ${P} .ml-head { text-align: center !important; }
+    ${P} .ml-head h1 { font-size: 19pt !important; font-weight: 800 !important; margin: 0 !important; padding-top: 3px !important; line-height: 1.4 !important; }
+    ${P} .ml-head p { font-size: 10.5pt !important; margin: 0 0 4px !important; }
+    ${P} .ml-title { display: flex !important; justify-content: space-between !important; align-items: center !important; border: 1.4px solid #222 !important; background: #eceef7 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; padding: 4px 10px !important; font-size: 13pt !important; font-weight: 800 !important; margin-bottom: 6px !important; }
+    ${P} .ml table { width: 100% !important; table-layout: fixed !important; border-collapse: collapse !important; }
+    ${P} .ml th, ${P} .ml td { border: 1.2px solid #222 !important; padding: 0 !important; text-align: center !important; vertical-align: middle !important; }
+    ${P} .ml th { background: #e4e7f5 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    ${P} .ml .c { display: flex !important; align-items: center !important; justify-content: center !important; overflow: hidden !important; padding: 1px 4px !important; line-height: 1.15 !important; }
+    ${P} .ml th .c { height: 10mm !important; font-size: calc(11pt * var(--k, 1)) !important; font-weight: bold !important; }
+    ${P} .ml td .c { height: 9.2mm !important; font-size: calc(12pt * var(--k, 1)) !important; }
+    ${P} .ml td.l .c { justify-content: flex-start !important; text-align: left !important; }
+    ${P} .ml td.fl { color: #b91c1c !important; font-weight: 700 !important; }
+    ${P} .ml-note { font-size: 9.5pt !important; margin-top: 5px !important; }
+    ${P} .ml-foot { display: flex !important; justify-content: space-between !important; padding: 0 22px !important; margin-top: 18px !important; font-size: 11.5pt !important; }
+    ${P} .ml-foot .sig { width: 160px !important; text-align: center !important; padding-top: 18px !important; }
+    ${P} .ml-foot .line { border-top: 1px solid #000 !important; margin-bottom: 2px !important; }
+  `;
+  document.head.appendChild(style);
+  printArea.querySelectorAll('.c.fit').forEach(el => {
+    let k = 1; el.style.setProperty('--k', '1');
+    while ((el.scrollWidth > el.clientWidth + 0.5 || el.scrollHeight > el.clientHeight + 0.5) && k > 0.45) { k -= 0.04; el.style.setProperty('--k', k.toFixed(2)); }
+  });
+  window.print();
+  setTimeout(() => { document.getElementById('tempPrintStyle')?.remove(); printArea.innerHTML = ''; }, 1000);
+}
+
 // ========== MARKSHEET ==========
 function onMsClassChange() {
   const cls = document.getElementById('msClass').value;
@@ -1331,12 +1426,19 @@ function getAchievementLevel(pct) {
 // ========== পাশ মার্ক (ধারাবাহিক ও সামষ্টিক আলাদা) ==========
 // ১ম ও ২য় শ্রেণি: ধারাবাহিক ও সামষ্টিক উভয়ের পাশ মার্ক ১৭
 // ৩য়-৫ম শ্রেণি: ধারাবাহিক পাশ মার্ক ১১, সামষ্টিক পাশ মার্ক ২৪
-function getContPassThreshold(cls) {
-  return parseInt(cls) <= 2 ? 17 : 11;
+function getContPassThreshold(cls, sub) {
+  return (parseInt(cls) <= 2 ? 17 : 11) * subFull(sub) / 100;
 }
-function getSummPassThreshold(cls) {
-  return parseInt(cls) <= 2 ? 17 : 24;
+function getSummPassThreshold(cls, sub) {
+  return (parseInt(cls) <= 2 ? 17 : 24) * subFull(sub) / 100;
 }
+
+// বিষয়ভিত্তিক পূর্ণমান: সাধারণ বিষয় ১০০; ৩য়–৫ম শ্রেণির শারীরিক ও মানসিক স্বাস্থ্য এবং শিল্পকলা ৫০
+// (ধারাবাহিক ও সামষ্টিক ১০০ নম্বরের আনুপাতিক হারে — ৩০:৭০ → ১৫:৩৫)
+function subFull(sub) { return (sub && sub.full) || 100; }
+function contMaxFor(cls, sub) { return (parseInt(cls) <= 2 ? 50 : 30) * subFull(sub) / 100; }
+function summMaxFor(cls, sub) { return (parseInt(cls) <= 2 ? 50 : 70) * subFull(sub) / 100; }
+function compulsoryFull(cls) { return getCompulsorySubjects(parseInt(cls)).reduce((a, x) => a + subFull(x), 0); }
 
 // চূড়ান্ত মূল্যায়নের ফলাফল: ১ম, ২য় ও চূড়ান্ত — তিন প্রান্তিকের আবশ্যিক বিষয়ের মোট নম্বরের গড়
 // শতকরা গড় = (প্রান্তিকের মোট নম্বরের গড় / পূর্ণমান) × ১০০; পূর্ণমান = বিষয়সংখ্যা × ১০০ (১ম–২য়: ৩০০, ৩য়–৫ম: ৬০০)
@@ -1350,7 +1452,7 @@ function getStudentFinalCombinedAvg(studentId, cls) {
     if (joined) { sumTotal += st.total; n++; }
   });
   if (!n) return { avg: null, hasAny: false, avgTotal: null };
-  const fullMarks = getCompulsorySubjects(parseInt(cls)).length * 100;
+  const fullMarks = compulsoryFull(cls);
   const avgTotal = sumTotal / n;
   return { avg: (avgTotal / fullMarks) * 100, hasAny: true, avgTotal };
 }
@@ -1410,7 +1512,7 @@ function buildMarksheetHTML(studentId, term, opts = {}) {
   const coSubjects = getCoSubjects(parseInt(cls));
 
   let totalCont = 0, totalSumm = 0, countCont = 0, countSumm = 0;
-  let grandTotal = 0, grandMax = 0, subjectCountWithMarks = 0;
+  let grandTotal = 0, grandMax = 0, subjectCountWithMarks = 0, fullWithMarks = 0;
   // ১ম-২য়: ধারাবাহিক ও সামষ্টিক উভয়ের পাশ মার্ক ১৭; ৩য়-৫ম: ধারাবাহিক ১১, সামষ্টিক ২৪ এর নিচে হলে অকৃতকার্য
   const contThreshold = getContPassThreshold(cls);
   const summThreshold = getSummPassThreshold(cls);
@@ -1428,11 +1530,12 @@ function buildMarksheetHTML(studentId, term, opts = {}) {
     if (cont != null || summ != null) {
       tot = (cont || 0) + (summ || 0);
       subjectCountWithMarks++;
+      fullWithMarks += subFull(sub);
     } else if (contAbs || summAbs) {
       // অনুপস্থিত থাকলেও বিষয় এন্ট্রি আছে — গড়ে গণনা নয়
     }
-    const contFail = cont != null && cont < contThreshold;
-    const summFail = summ != null && summ < summThreshold;
+    const contFail = cont != null && cont < getContPassThreshold(cls, sub);
+    const summFail = summ != null && summ < getSummPassThreshold(cls, sub);
     const isFail = contFail || summFail;
     if (isFail) failedSubjects.push(sub.name);
     const rowClass = isFail ? ' class="ms-fail-row"' : '';
@@ -1448,7 +1551,7 @@ function buildMarksheetHTML(studentId, term, opts = {}) {
         : `<td>${summ != null ? summ : '—'}</td>`);
     return `<tr${rowClass}>
       <td>${i + 1}</td>
-      <td class="ms-sub-name">${sub.name} <span class="ms-full-mark">পূর্ণমান ১০০</span></td>
+      <td class="ms-sub-name">${sub.name} <span class="ms-full-mark">পূর্ণমান ${subFull(sub) === 100 ? '১০০' : '৫০'}</span></td>
       ${contCell}
       ${summCell}
       <td>${tot != null ? tot.toFixed(1) : '—'}</td>
@@ -1515,7 +1618,7 @@ function buildMarksheetHTML(studentId, term, opts = {}) {
   const specialSkillText = q.specialSkill || '—';
 
   // রেজাল্ট শুধু আবশ্যিক বিষয়ের গড়ে
-  const ownTermAvg = subjectCountWithMarks > 0 ? (grandTotal / subjectCountWithMarks) : null;
+  const ownTermAvg = fullWithMarks > 0 ? (grandTotal / (fullWithMarks / 100)) : null;
   const isFinalTerm = String(term) === '3';
   const combinedFinalAvg = isFinalTerm ? getStudentFinalCombinedAvg(studentId, cls) : null;
   const avgMarks = isFinalTerm ? (combinedFinalAvg.hasAny ? combinedFinalAvg.avg : null) : ownTermAvg;
@@ -1567,7 +1670,7 @@ function buildMarksheetHTML(studentId, term, opts = {}) {
       </table>
       
 
-      <div class="ms-section-title ms-co-title">সহ-পাঠক্রমিক বিষয়</div>
+      ${coSubjects.length ? `<div class="ms-section-title ms-co-title">সহ-পাঠক্রমিক বিষয়</div>
       <table class="ms-table ms-co-table ms-bordered">
         <thead>
           <tr>
@@ -1581,7 +1684,7 @@ function buildMarksheetHTML(studentId, term, opts = {}) {
         <tbody>
           ${coRows}
         </tbody>
-      </table>
+      </table>` : ''}
 
       <div class="ms-section-title ms-quality-title">ব্যক্তিগত ও সামাজিক গুণাবলী</div>
       <table class="ms-table ms-quality-table ms-bordered">
@@ -1643,7 +1746,8 @@ function buildMarksheetHTML(studentId, term, opts = {}) {
         <strong>বিঃদ্রঃ</strong>
         গড় নম্বর, অর্জিত মাত্রা ও অবস্থান শুধুমাত্র আবশ্যিক বিষয়ের ভিত্তিতে নির্ধারিত।
         আবশ্যিক বিষয়ে ধারাবাহিক নম্বর ${contThreshold} এর অথবা সামষ্টিক নম্বর ${summThreshold} এর কম হলে সেই বিষয়ে অকৃতকার্য গণ্য হবে।
-        ${isFinalTerm ? `চূড়ান্ত মূল্যায়ন: শতকরা গড় = (১ম, ২য় ও চূড়ান্ত প্রান্তিকের মোট নম্বরের গড় ÷ ${bnDigits(compulsory.length * 100)}) × ১০০।` : ''}
+        ${isFinalTerm ? `চূড়ান্ত মূল্যায়ন: শতকরা গড় = (১ম, ২য় ও চূড়ান্ত প্রান্তিকের মোট নম্বরের গড় ÷ ${bnDigits(compulsoryFull(cls))}) × ১০০।` : ''}
+        ${compulsory.some(x => x.full) ? 'পূর্ণমান ৫০ এর বিষয়ে ধারাবাহিক ৫.৫ এর অথবা সামষ্টিক ১২ এর কম হলে অকৃতকার্য গণ্য হবে।' : ''}
         ${isFinalTerm ? `চূড়ান্ত মূল্যায়ন: গড়/মাত্রা/অবস্থান = ১ম+২য়+চূড়ান্ত এর সমন্বিত গড়; টেবিলের নিচের গড় শুধু চূড়ান্তের নিজস্ব।` : ''}
       </div>
     </div>`;
@@ -2089,6 +2193,7 @@ function buildAnnualCardHTML(studentId) {
   const terms = ['1', '2', '3'];
   const termShort = { 1: 'প্রথম প্রান্তিক', 2: 'দ্বিতীয় প্রান্তিক', 3: 'চূড়ান্ত মূল্যায়ন' };
 
+  const classTotal = data.students.filter(x => x.class == cls && isActiveStudent(x)).length;
   const markCell = (m, key, th) => {
     if (!m) return '<td class="mk">—</td>';
     const abs = isAbsentMark(m[key], m[key + 'Absent']);
@@ -2107,9 +2212,9 @@ function buildAnnualCardHTML(studentId) {
   const rowsFor = (subs, withTh, fm) => subs.map((sub, i) => {
     const cells = terms.map(t => {
       const m = (data.results[`${studentId}_${t}`] || {})[sub.id];
-      return markCell(m, 'continuous', withTh ? contTh : null) + markCell(m, 'summative', withTh ? summTh : null) + totCell(m);
+      return markCell(m, 'continuous', withTh ? getContPassThreshold(cls, sub) : null) + markCell(m, 'summative', withTh ? getSummPassThreshold(cls, sub) : null) + totCell(m);
     }).join('');
-    return `<tr><td class="no">${i + 1}</td><td class="sn">${sub.name}</td><td class="fm">${fm}</td>${cells}</tr>`;
+    return `<tr><td class="no">${i + 1}</td><td class="sn">${sub.name}</td><td class="fm">${typeof fm === 'function' ? fm(sub) : fm}</td>${cells}</tr>`;
   }).join('');
 
   // প্রান্তিকভিত্তিক সারাংশ
@@ -2155,14 +2260,14 @@ function buildAnnualCardHTML(studentId) {
     </thead>
     <tbody>
       <tr class="sec"><td colspan="12">আবশ্যিক বিষয়</td></tr>
-      ${rowsFor(compulsory, true, 100)}
-      <tr class="totalrow"><td colspan="2" style="text-align:left;padding-left:2mm">সর্বমোট (আবশ্যিক)</td><td class="fm">${compulsory.length * 100}</td>${sums.map(s => `<td colspan="3">${s.st.total != null ? s.st.total.toFixed(1) : '—'}</td>`).join('')}</tr>
+      ${rowsFor(compulsory, true, x => subFull(x))}
+      <tr class="totalrow"><td colspan="2" style="text-align:left;padding-left:2mm">সর্বমোট (আবশ্যিক)</td><td class="fm">${compulsoryFull(cls)}</td>${sums.map(s => `<td colspan="3">${s.st.total != null ? s.st.total.toFixed(1) : '—'}</td>`).join('')}</tr>
       ${sumRow('গড় নম্বর (আবশ্যিক)', s => s.avg != null ? s.avg.toFixed(1) : '—')}
       ${sumRow('অর্জিত মাত্রা', s => `<span class="lvl">${s.level}</span>`)}
-      ${sumRow('শ্রেণিতে অবস্থান', s => s.pos.position !== '—' ? `${s.pos.position} / ${s.pos.totalStudents}` : '—')}
+      ${sumRow(`মেধাক্রম (মোট ${classTotal} জন)`, s => s.pos.position !== '—' ? `${s.pos.position}` : '—')}
       ${sumRow('ফলাফল', s => badge(s.st))}
-      <tr class="sec"><td colspan="12">সহ-পাঠক্রমিক বিষয়</td></tr>
-      ${rowsFor(coSubjects, false, 50)}
+      ${coSubjects.length ? `<tr class="sec"><td colspan="12">সহ-পাঠক্রমিক বিষয়</td></tr>
+      ${rowsFor(coSubjects, false, 50)}` : ''}
     </tbody>
   </table>
 
@@ -2188,7 +2293,7 @@ function buildAnnualCardHTML(studentId) {
     <div class="sig"><div class="ln"></div>অভিভাবকের স্বাক্ষর</div>
     <div class="sig"><div class="ln"></div>প্রধান শিক্ষকের স্বাক্ষর</div>
   </div>
-  <div class="note"><b>বিঃদ্রঃ</b> গড় নম্বর, মাত্রা ও অবস্থান শুধুমাত্র আবশ্যিক বিষয়ের ভিত্তিতে। আবশ্যিক বিষয়ে ধারাবাহিক ${contTh} এর অথবা সামষ্টিক ${summTh} এর কম হলে সেই বিষয়ে অকৃতকার্য (গাঢ় ধূসর ঘর)।</div>
+  <div class="note"><b>বিঃদ্রঃ</b> গড় নম্বর, মাত্রা ও অবস্থান শুধুমাত্র আবশ্যিক বিষয়ের ভিত্তিতে। আবশ্যিক বিষয়ে ধারাবাহিক ${contTh} এর অথবা সামষ্টিক ${summTh} এর কম হলে সেই বিষয়ে অকৃতকার্য (গাঢ় ধূসর ঘর)।${compulsory.some(x => x.full) ? ' ৫০ নম্বরের বিষয়ে ধারা. ৫.৫ ও সামষ্টিক ১২।' : ''}</div>
 </div></div>`;
   return __html.replace(/>([^<>]+)</g, (m, t) => '>' + bnDigits(t) + '<');
 }
@@ -2689,8 +2794,8 @@ function previewClassReport() {
       const summAbs = isAbsentMark(m.summative, m.summativeAbsent);
       const cont = contAbs ? null : numericMark(m.continuous, m.continuousAbsent);
       const summ = summAbs ? null : numericMark(m.summative, m.summativeAbsent);
-      const contFail = cont != null && cont < contThreshold;
-      const summFail = summ != null && summ < summThreshold;
+      const contFail = cont != null && cont < getContPassThreshold(cls, sub);
+      const summFail = summ != null && summ < getSummPassThreshold(cls, sub);
       const contCell = contAbs
         ? `<td class="absent-mark">অনুপস্থিত</td>`
         : (contFail ? `<td class="fail-mark">${cont}</td>` : `<td>${cont != null ? cont : '\u2014'}</td>`);
@@ -2776,7 +2881,7 @@ function getStudentCompulsoryStats(studentId, term, cls) {
   const contThreshold = getContPassThreshold(cls);
   const summThreshold = getSummPassThreshold(cls);
   let grandTotal = 0;
-  let subjectCountWithMarks = 0;
+  let subjectCountWithMarks = 0, fullWithMarks = 0;
   const failedSubjects = [];
   compulsory.forEach(sub => {
     const m = res[sub.id] || {};
@@ -2785,11 +2890,12 @@ function getStudentCompulsoryStats(studentId, term, cls) {
     if (cont != null || summ != null) {
       grandTotal += (cont || 0) + (summ || 0);
       subjectCountWithMarks++;
+      fullWithMarks += subFull(sub);
     }
-    const isFail = (cont != null && cont < contThreshold) || (summ != null && summ < summThreshold);
+    const isFail = (cont != null && cont < getContPassThreshold(cls, sub)) || (summ != null && summ < getSummPassThreshold(cls, sub));
     if (isFail) failedSubjects.push(sub.name);
   });
-  const avg = subjectCountWithMarks > 0 ? grandTotal / subjectCountWithMarks : null;
+  const avg = fullWithMarks > 0 ? grandTotal / (fullWithMarks / 100) : null;
   const isPass = failedSubjects.length === 0 && subjectCountWithMarks > 0;
   return {
     total: subjectCountWithMarks > 0 ? grandTotal : null,
@@ -2872,8 +2978,8 @@ function generateClassReport() {
       const summAbs = isAbsentMark(m.summative, m.summativeAbsent);
       const cont = contAbs ? null : numericMark(m.continuous, m.continuousAbsent);
       const summ = summAbs ? null : numericMark(m.summative, m.summativeAbsent);
-      const contFail = cont != null && cont < contThreshold;
-      const summFail = summ != null && summ < summThreshold;
+      const contFail = cont != null && cont < getContPassThreshold(cls, sub);
+      const summFail = summ != null && summ < getSummPassThreshold(cls, sub);
       const contCell = contAbs
         ? `<td style="background:#fef9c3;color:#a16207;font-weight:600;font-size:0.75rem">অনুপস্থিত</td>`
         : (contFail
@@ -2990,8 +3096,8 @@ async function printClassPDF() {
       const summAbs = isAbsentMark(m.summative, m.summativeAbsent);
       const cont = contAbs ? null : numericMark(m.continuous, m.continuousAbsent);
       const summ = summAbs ? null : numericMark(m.summative, m.summativeAbsent);
-      const contFail = cont != null && cont < contThreshold;
-      const summFail = summ != null && summ < summThreshold;
+      const contFail = cont != null && cont < getContPassThreshold(cls, sub);
+      const summFail = summ != null && summ < getSummPassThreshold(cls, sub);
       const contCell = contAbs
         ? `<td class="absent-mark comp-col">অনুপস্থিত</td>`
         : (contFail ? `<td class="fail-mark comp-col">${cont}</td>` : `<td class="comp-col">${cont != null ? cont : '\u2014'}</td>`);
