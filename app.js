@@ -1316,12 +1316,15 @@ function buildMerit(cls, term) {
     return { s, v, avg, st };
   });
   const byRoll = (a, b) => (parseInt(a.s.roll) || 0) - (parseInt(b.s.roll) || 0);
-  const scored = rows.filter(r => r.v != null).sort((a, b) => (b.v - a.v) || byRoll(a, b));
+  // সব বিষয়ে কৃতকার্য → ১ বিষয়ে অকৃতকার্য → ২ বিষয়ে অকৃতকার্য; ২টির বেশি বিষয়ে অকৃতকার্য হলে তালিকায় আসবে না
+  rows.forEach(r => { r.nf = r.st.failedSubjects ? r.st.failedSubjects.length : 0; });
+  const excluded = rows.filter(r => r.v != null && r.nf > 2).length;
+  const scored = rows.filter(r => r.v != null && r.nf <= 2).sort((a, b) => (a.nf - b.nf) || (b.v - a.v) || byRoll(a, b));
   let rank = 1;
-  scored.forEach((r, i) => { if (i > 0 && r.v < scored[i - 1].v) rank = i + 1; r.rank = rank; });
-  if (!scored.length) { showToast('এই প্রান্তিকে এখনো কোনো ফলাফল এন্ট্রি হয়নি', 'warning'); return null; }
+  scored.forEach((r, i) => { if (i > 0 && (r.nf !== scored[i - 1].nf || r.v < scored[i - 1].v)) rank = i + 1; r.rank = rank; });
+  if (!scored.length) { showToast('মেধা তালিকায় আসার মতো কোনো শিক্ষার্থী নেই (ফলাফল এন্ট্রি হয়নি বা সবাই ২টির বেশি বিষয়ে অকৃতকার্য)', 'warning'); return null; }
   const list = scored.concat(rows.filter(r => r.v == null).sort(byRoll));
-  return { cls, term, peers, full, list };
+  return { cls, term, peers, full, list, excluded };
 }
 
 function meritCells(r) {
@@ -1333,7 +1336,7 @@ function meritCells(r) {
     total: fmt(r.v),
     avg: fmt(r.avg, true),
     lvl: r.avg != null ? getAchievementLevel(r.avg) : '—',
-    res: r.st.isPass === null ? '—' : (r.st.isPass ? 'কৃতকার্য' : 'অকৃতকার্য'),
+    res: r.st.isPass === null ? '—' : (r.st.isPass ? 'কৃতকার্য' : 'অকৃতকার্য' + (r.nf ? ' (' + bnDigits(r.nf) + ' বিষয়)' : '')),
     fail: r.st.isPass === false
   };
 }
@@ -1345,7 +1348,7 @@ function showMeritList() {
   const body = m.list.map(r => { const c = meritCells(r); return `<tr class="${r.rank === 1 ? 'top1' : r.rank === 2 ? 'top2' : r.rank === 3 ? 'top3' : ''}"><td class="rk">${c.rank}</td><td>${c.roll}</td><td class="nm">${c.name}</td><td>${c.total}</td><td>${c.avg}</td><td>${c.lvl}</td><td class="${c.fail ? 'fl' : 'ok'}">${c.res}</td></tr>`; }).join('');
   document.getElementById('reportContainer').innerHTML = `
     <div class="ml-screen">
-      <div class="ml-s-head"><b>🏆 মেধা তালিকা — ${CLASS_NAMES[m.cls]}</b><span>${TERM_NAMES[m.term] || ''} · মোট সক্রিয় শিক্ষার্থী ${bnDigits(m.peers.length)} জন</span></div>
+      <div class="ml-s-head"><b>🏆 মেধা তালিকা — ${CLASS_NAMES[m.cls]}</b><span>${TERM_NAMES[m.term] || ''} · মোট সক্রিয় শিক্ষার্থী ${bnDigits(m.peers.length)} জন${m.excluded ? ' · ২টির বেশি বিষয়ে অকৃতকার্য ' + bnDigits(m.excluded) + ' জন তালিকায় নেই' : ''}</span></div>
       <div class="ml-s-wrap"><table><thead><tr><th>মেধাক্রম</th><th>রোল</th><th>শিক্ষার্থীর নাম</th><th>মোট নম্বর (${bnDigits(m.full)})</th><th>গড় (%)</th><th>অর্জিত মাত্রা</th><th>ফলাফল</th></tr></thead><tbody>${body}</tbody></table></div>
     </div>`;
 }
@@ -1381,7 +1384,7 @@ async function printMeritList() {
         <thead><tr>${['মেধাক্রম', 'রোল', 'শিক্ষার্থীর নাম', `মোট নম্বর (${bnDigits(full)})`, 'গড় (%)', 'অর্জিত মাত্রা', 'ফলাফল'].map(t => `<th><div class="c fit">${t}</div></th>`).join('')}</tr></thead>
         <tbody>${pg.map(rowHtml).join('')}</tbody>
       </table>
-      ${pi === pages.length - 1 ? `<div class="ml-note">${noteTxt} মোট সক্রিয় শিক্ষার্থী: ${bnDigits(peers.length)} জন।</div>
+      ${pi === pages.length - 1 ? `<div class="ml-note">${noteTxt} মোট সক্রিয় শিক্ষার্থী: ${bnDigits(peers.length)} জন।${m.excluded ? ' ২টির বেশি বিষয়ে অকৃতকার্য ' + bnDigits(m.excluded) + ' জন এই তালিকায় অন্তর্ভুক্ত নয়।' : ''} ক্রম: সব বিষয়ে কৃতকার্য, তারপর ১ বিষয়ে ও ২ বিষয়ে অকৃতকার্য।</div>
       <div class="ml-foot"><div class="sig"><div class="line"></div>শ্রেণি শিক্ষক</div><div class="sig"><div class="line"></div>প্রধান শিক্ষক</div></div>` : `<div class="ml-note">পাতা ${bnDigits(pi + 1)} / ${bnDigits(pages.length)}</div>`}
     </div>`).join('');
 
