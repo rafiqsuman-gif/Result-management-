@@ -309,23 +309,9 @@
             <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
               <button class="btn btn-primary" onclick="generateClassReport()">রিপোর্ট দেখুন</button>
               <button class="btn btn-success" onclick="printClassPDF()">📄 Landscape PDF (A4)</button>
-            </div>
-          </div>
-          <div class="merit-card">
-            <div class="merit-top">
-              <div class="merit-ttl"><b>🏆 মেধাতালিকা</b><small>শ্রেণি অনুযায়ী মেধাক্রমে সাজানো তালিকা (PDF)</small></div>
-              <select id="meritTerm" class="form-select">
-                <option value="1">প্রথম প্রান্তিক মূল্যায়ন</option>
-                <option value="2">দ্বিতীয় প্রান্তিক মূল্যায়ন</option>
-                <option value="3" selected>চূড়ান্ত মূল্যায়ন</option>
-              </select>
-            </div>
-            <div class="merit-btns">
-              <button class="merit-btn" onclick="printMeritList(1)">১ম শ্রেণি</button>
-              <button class="merit-btn" onclick="printMeritList(2)">২য় শ্রেণি</button>
-              <button class="merit-btn" onclick="printMeritList(3)">৩য় শ্রেণি</button>
-              <button class="merit-btn" onclick="printMeritList(4)">৪র্থ শ্রেণি</button>
-              <button class="merit-btn" onclick="printMeritList(5)">৫ম শ্রেণি</button>
+              <span class="rp-break"></span>
+              <button class="btn btn-warning" onclick="showMeritList()">🏆 মেধা তালিকা</button>
+              <button class="btn btn-danger" onclick="printMeritList()">⬇️ PDF ডাউনলোড</button>
             </div>
           </div>
           <div id="reportContainer" class="report-container">

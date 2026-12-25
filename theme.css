@@ -671,15 +671,28 @@
   :root[data-theme="dark"] .sf-photo-box { background: #1f2547; }
 }
 
-/* মেধাতালিকা কার্ড (রিপোর্ট পেইজ) */
+/* মেধা তালিকা (রিপোর্ট পেইজ) */
 @media screen {
-  .merit-card { background: var(--card-bg, #fff); border: 1px solid var(--border, #e5e7f3); border-radius: 16px; padding: 0.8rem 1rem; margin-bottom: 1rem; box-shadow: 0 4px 14px rgba(55,48,163,0.08); }
-  .merit-top { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.6rem; }
-  .merit-ttl b { display: block; font-size: 1.1rem; }
-  .merit-ttl small { color: #64748b; }
-  .merit-btns { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.5rem; }
-  .merit-btn { border: 0; border-radius: 12px; padding: 0.65rem 0.4rem; font-weight: 700; font-size: 0.95rem; cursor: pointer; color: #fff; background: linear-gradient(135deg, #4f46e5, #6366f1); box-shadow: 0 4px 10px rgba(79,70,229,0.3); }
-  .merit-btn:active { transform: scale(0.97); }
-  @media (max-width: 600px) { .merit-btns { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  :root[data-theme="dark"] .merit-card { background: var(--card-bg); border-color: #2a3058; }
+  .rp-break { flex-basis: 100%; height: 0; }
+  #page-reports .btn-warning { background: linear-gradient(135deg, #f59e0b, #f97316); color: #fff; border: 0; }
+  #page-reports .btn-danger { background: linear-gradient(135deg, #ef4444, #dc2626); color: #fff; border: 0; }
+  .ml-screen { background: var(--card-bg, #fff); border: 1px solid #e5e7f3; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 14px rgba(55,48,163,0.08); }
+  .ml-s-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.3rem 1rem; padding: 0.7rem 1rem; background: linear-gradient(135deg, #3730a3, #4f46e5); color: #fff; }
+  .ml-s-head b { font-size: 1.1rem; }
+  .ml-s-head span { font-size: 0.85rem; opacity: 0.92; }
+  .ml-s-wrap { overflow-x: auto; }
+  .ml-screen table { width: 100%; border-collapse: collapse; min-width: 560px; }
+  .ml-screen th, .ml-screen td { border: 1px solid #e3e6f3; padding: 0.5rem 0.6rem; text-align: center; white-space: nowrap; }
+  .ml-screen th { background: #eef1fd; color: #1e1b4b; }
+  .ml-screen td.nm { text-align: left; font-weight: 600; }
+  .ml-screen td.rk { font-weight: 800; font-size: 1.05rem; }
+  .ml-screen td.fl { color: #b91c1c; font-weight: 700; }
+  .ml-screen td.ok { color: #15803d; font-weight: 600; }
+  .ml-screen tr.top1 td { background: #fff7d6; }
+  .ml-screen tr.top2 td { background: #eef2f7; }
+  .ml-screen tr.top3 td { background: #fdeee0; }
+  :root[data-theme="dark"] .ml-screen { background: var(--card-bg); border-color: #2a3058; }
+  :root[data-theme="dark"] .ml-screen th { background: #1f2547; color: #e5e7ff; }
+  :root[data-theme="dark"] .ml-screen th, :root[data-theme="dark"] .ml-screen td { border-color: #2a3058; }
+  :root[data-theme="dark"] .ml-screen tr.top1 td, :root[data-theme="dark"] .ml-screen tr.top2 td, :root[data-theme="dark"] .ml-screen tr.top3 td { background: transparent; }
 }

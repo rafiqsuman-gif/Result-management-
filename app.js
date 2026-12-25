@@ -1297,12 +1297,17 @@ function clearResultForm() {
 }
 
 // ========== মেধাতালিকা (শ্রেণিভিত্তিক) ==========
-async function printMeritList(clsArg) {
-  const cls = parseInt(clsArg);
-  const termEl = document.getElementById('meritTerm');
-  const term = termEl ? termEl.value : '3';
+// শ্রেণি ও প্রান্তিক রিপোর্ট পেইজের ড্রপডাউন থেকে নেওয়া হয়
+function meritInputs() {
+  const cls = parseInt((document.getElementById('reportClass') || {}).value);
+  const term = (document.getElementById('reportTerm') || {}).value || '1';
+  if (!cls) { showToast('প্রথমে শ্রেণি নির্বাচন করুন', 'warning'); return null; }
+  return { cls, term };
+}
+
+function buildMerit(cls, term) {
   const peers = data.students.filter(s => parseInt(s.class) === cls && isActiveStudent(s));
-  if (!peers.length) { showToast(CLASS_NAMES[cls] + '-এ কোনো সক্রিয় শিক্ষার্থী নেই', 'warning'); return; }
+  if (!peers.length) { showToast(CLASS_NAMES[cls] + '-এ কোনো সক্রিয় শিক্ষার্থী নেই', 'warning'); return null; }
   const full = compulsoryFull(cls);
   const rows = peers.map(s => {
     const st = getStudentCompulsoryStats(s.id, term, cls);
@@ -1314,24 +1319,54 @@ async function printMeritList(clsArg) {
   const scored = rows.filter(r => r.v != null).sort((a, b) => (b.v - a.v) || byRoll(a, b));
   let rank = 1;
   scored.forEach((r, i) => { if (i > 0 && r.v < scored[i - 1].v) rank = i + 1; r.rank = rank; });
+  if (!scored.length) { showToast('এই প্রান্তিকে এখনো কোনো ফলাফল এন্ট্রি হয়নি', 'warning'); return null; }
   const list = scored.concat(rows.filter(r => r.v == null).sort(byRoll));
-  if (!scored.length) { showToast('এই প্রান্তিকে এখনো কোনো ফলাফল এন্ট্রি হয়নি', 'warning'); return; }
+  return { cls, term, peers, full, list };
+}
 
+function meritCells(r) {
+  const fmt = (v, dec) => v == null ? '—' : bnDigits(dec ? v.toFixed(1) : String(+v.toFixed(1)));
+  return {
+    rank: r.rank != null ? bnDigits(r.rank) : '—',
+    roll: bnDigits(r.s.roll),
+    name: escH(r.s.name),
+    total: fmt(r.v),
+    avg: fmt(r.avg, true),
+    lvl: r.avg != null ? getAchievementLevel(r.avg) : '—',
+    res: r.st.isPass === null ? '—' : (r.st.isPass ? 'কৃতকার্য' : 'অকৃতকার্য'),
+    fail: r.st.isPass === false
+  };
+}
+
+// স্ক্রিনে মেধা তালিকা দেখানো
+function showMeritList() {
+  const inp = meritInputs(); if (!inp) return;
+  const m = buildMerit(inp.cls, inp.term); if (!m) return;
+  const body = m.list.map(r => { const c = meritCells(r); return `<tr class="${r.rank === 1 ? 'top1' : r.rank === 2 ? 'top2' : r.rank === 3 ? 'top3' : ''}"><td class="rk">${c.rank}</td><td>${c.roll}</td><td class="nm">${c.name}</td><td>${c.total}</td><td>${c.avg}</td><td>${c.lvl}</td><td class="${c.fail ? 'fl' : 'ok'}">${c.res}</td></tr>`; }).join('');
+  document.getElementById('reportContainer').innerHTML = `
+    <div class="ml-screen">
+      <div class="ml-s-head"><b>🏆 মেধা তালিকা — ${CLASS_NAMES[m.cls]}</b><span>${TERM_NAMES[m.term] || ''} · মোট সক্রিয় শিক্ষার্থী ${bnDigits(m.peers.length)} জন</span></div>
+      <div class="ml-s-wrap"><table><thead><tr><th>মেধাক্রম</th><th>রোল</th><th>শিক্ষার্থীর নাম</th><th>মোট নম্বর (${bnDigits(m.full)})</th><th>গড় (%)</th><th>অর্জিত মাত্রা</th><th>ফলাফল</th></tr></thead><tbody>${body}</tbody></table></div>
+    </div>`;
+}
+
+async function printMeritList() {
+  const inp = meritInputs(); if (!inp) return;
+  const m = buildMerit(inp.cls, inp.term); if (!m) return;
+  const { cls, term, peers, full, list } = m;
   const ROWS = 22;
   const pages = [];
   for (let i = 0; i < list.length; i += ROWS) pages.push(list.slice(i, i + ROWS));
-  const fmt = (v, dec) => v == null ? '—' : bnDigits(dec ? v.toFixed(1) : String(+v.toFixed(1)));
   const rowHtml = r => {
-    const lvl = r.avg != null ? getAchievementLevel(r.avg) : '—';
-    const res = r.st.isPass === null ? '—' : (r.st.isPass ? 'কৃতকার্য' : 'অকৃতকার্য');
+    const c = meritCells(r);
     return '<tr>' +
-      `<td><div class="c"><b>${r.rank != null ? bnDigits(r.rank) : '—'}</b></div></td>` +
-      `<td><div class="c">${bnDigits(r.s.roll)}</div></td>` +
-      `<td class="l"><div class="c fit">${escH(r.s.name)}</div></td>` +
-      `<td><div class="c">${fmt(r.v)}</div></td>` +
-      `<td><div class="c">${fmt(r.avg, true)}</div></td>` +
-      `<td><div class="c fit">${lvl}</div></td>` +
-      `<td class="${r.st.isPass === false ? 'fl' : ''}"><div class="c">${res}</div></td></tr>`;
+      `<td><div class="c"><b>${c.rank}</b></div></td>` +
+      `<td><div class="c">${c.roll}</div></td>` +
+      `<td class="l"><div class="c fit">${c.name}</div></td>` +
+      `<td><div class="c">${c.total}</div></td>` +
+      `<td><div class="c">${c.avg}</div></td>` +
+      `<td><div class="c fit">${c.lvl}</div></td>` +
+      `<td class="${c.fail ? 'fl' : ''}"><div class="c">${c.res}</div></td></tr>`;
   };
   const termName = TERM_NAMES[term] || '';
   const noteTxt = String(term) === '3'
@@ -2172,7 +2207,43 @@ tr.sumrow td.sl { text-align: left; padding-left: 2mm; background: #f0f0f0; colo
 .qtable th { font-size: 11pt; }
 .lvl { font-size: 11.5pt; }
 .sigs { padding-top: 9mm; }
-.hdr h1 { white-space: nowrap; font-size: calc(24pt * var(--ach,1)); }`;
+.hdr h1 { white-space: nowrap; font-size: calc(24pt * var(--ach,1)); }
+/* ===== রঙিন সংস্করণ: হালকা নীল, সবুজ ও লাল ===== */
+* { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.frame { border-color: #3b5bdb; }
+.frame::before { border-color: #a5b8f3; }
+.hdr { border-bottom-color: #3b5bdb; }
+.hdr h1 { color: #1e3a8a; }
+.hdr p { color: #1f2a5c; }
+.banner { background: #dbe7ff; border-color: #3b5bdb; color: #1e3a8a; }
+.info { background: #f1faf3; border-color: #2f9e44; }
+.info div b { color: #1e3a8a; }
+th { background: #e3ecff; color: #1e3a8a; }
+th.sub { background: #f0f5ff; color: #1e3a8a; }
+th.t1 { background: #d6e4ff; } th.sub.t1 { background: #e9f0ff; }
+th.t2 { background: #d3f2dc; } th.sub.t2 { background: #e8f8ed; }
+th.t3 { background: #fcd9d9; } th.sub.t3 { background: #fdeaea; }
+td.fm { background: #f0faf2; color: #14532d; }
+tr.sec td { background: #dff3e4; color: #14532d; }
+tr.totalrow td { background: #eaf0ff; color: #1e3a8a; }
+tr.sumrow td.sl { background: #eaf0ff; color: #1e3a8a; }
+td.tot { background: #eefaf0; }
+td.fail { background: #f8c4c4; color: #7f1d1d; }
+.b-pass { background: #d3f2dc; border-color: #2f9e44; color: #14532d; }
+.b-fail { background: #e03131; color: #fff; }
+.lvl { color: #1e3a8a; }
+.qlegend th { background: #e8eefc; color: #1e3a8a; }
+.qlegend tr:first-child th:nth-child(3), .qlegend tr:last-child th.g:nth-child(1) { background: #d3f2dc; color: #14532d; }
+.qlegend tr:first-child th:nth-child(4), .qlegend tr:last-child th.g:nth-child(2) { background: #d6e4ff; color: #1e3a8a; }
+.qlegend tr:first-child th:nth-child(5), .qlegend tr:last-child th.g:nth-child(3) { background: #fcd9d9; color: #7f1d1d; }
+.qtable th { background: #e3ecff; color: #1e3a8a; }
+.qtable th.t1 { background: #d6e4ff; } .qtable th.t2 { background: #d3f2dc; } .qtable th.t3 { background: #fcd9d9; }
+.qtable td.sn { background: #f4f8ff; color: #1e3a8a; }
+.legend { background: #f5f8ff; border-color: #3b5bdb; }
+.legend b { color: #1e3a8a; }
+.comment { border-color: #3b5bdb; background: #fffafa; }
+.comment b { color: #c92a2a; }
+.note b { color: #c92a2a; }`;
 
 function bnDigits(str) { return String(str).replace(/[0-9]/g, d => '০১২৩৪৫৬৭৮৯'[d]); }
 
@@ -2293,7 +2364,7 @@ function buildAnnualCardHTML(studentId) {
     <div class="sig"><div class="ln"></div>অভিভাবকের স্বাক্ষর</div>
     <div class="sig"><div class="ln"></div>প্রধান শিক্ষকের স্বাক্ষর</div>
   </div>
-  <div class="note"><b>বিঃদ্রঃ</b> গড় নম্বর, মাত্রা ও অবস্থান শুধুমাত্র আবশ্যিক বিষয়ের ভিত্তিতে। আবশ্যিক বিষয়ে ধারাবাহিক ${contTh} এর অথবা সামষ্টিক ${summTh} এর কম হলে সেই বিষয়ে অকৃতকার্য (গাঢ় ধূসর ঘর)।${compulsory.some(x => x.full) ? ' ৫০ নম্বরের বিষয়ে ধারা. ৫.৫ ও সামষ্টিক ১২।' : ''}</div>
+  <div class="note"><b>বিঃদ্রঃ</b> গড় নম্বর, মাত্রা ও অবস্থান শুধুমাত্র আবশ্যিক বিষয়ের ভিত্তিতে। আবশ্যিক বিষয়ে ধারাবাহিক ${contTh} এর অথবা সামষ্টিক ${summTh} এর কম হলে সেই বিষয়ে অকৃতকার্য (লাল ঘর)।${compulsory.some(x => x.full) ? ' ৫০ নম্বরের বিষয়ে ধারা. ৫.৫ ও সামষ্টিক ১২।' : ''}</div>
 </div></div>`;
   return __html.replace(/>([^<>]+)</g, (m, t) => '>' + bnDigits(t) + '<');
 }
