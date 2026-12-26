@@ -2415,7 +2415,7 @@ function onAnnualClassChange() {
   const select = document.getElementById('anStudent');
   select.innerHTML = '<option value="">শিক্ষার্থী নির্বাচন করুন</option>';
   if (cls) {
-    data.students.filter(s => s.class == cls).sort((a, b) => a.roll - b.roll).forEach(s => {
+    data.students.filter(s => s.class == cls && (cls !== '0' || s.preAge === '5+')).sort((a, b) => a.roll - b.roll).forEach(s => {
       const opt = document.createElement('option');
       opt.value = s.id;
       opt.textContent = `${s.roll} - ${s.name}${s.status === 'inactive' ? ' (নিষ্ক্রিয়)' : ''}`;
@@ -2435,13 +2435,14 @@ function renderAnnualPreview() {
   const box = document.getElementById('annualContainer');
   const b1 = document.getElementById('printAnnualOneBtn');
   const b2 = document.getElementById('printAnnualClassBtn');
-  const count = cls ? data.students.filter(s => s.class == cls && isActiveStudent(s)).length : 0;
+  const count = cls ? data.students.filter(s => s.class == cls && isActiveStudent(s) && (cls !== '0' || s.preAge === '5+')).length : 0;
   if (b1) b1.disabled = !sid;
   if (b2) b2.disabled = !cls || count === 0;
   if (!sid) {
     box.innerHTML = `<div class="empty-state"><div class="empty-icon">📑</div><p>${cls ? `${CLASS_NAMES[cls]} — সক্রিয় শিক্ষার্থী: <strong>${count}</strong> জন<br><small>একজনের প্রতিবেদন দেখতে শিক্ষার্থী নির্বাচন করুন, অথবা পুরো শ্রেণির জন্য একসাথে প্রিন্ট করুন</small>` : 'প্রতিবেদন দেখতে শ্রেণি ও শিক্ষার্থী নির্বাচন করুন<br><small>প্রথম, দ্বিতীয় ও চূড়ান্ত — তিন মূল্যায়নের ফলাফল একই A4 পাতায়</small>'}</p></div>`;
     return;
   }
+  if (cls === '0' && window.preReportPreview) { ensureAnnualScreenStyle(); window.preReportPreview(sid, box); return; }
   ensureAnnualScreenStyle();
   box.innerHTML = `<div class="ac-scale-wrap" id="acScaleWrap"><div class="ac-root" id="acScaleInner">${buildAnnualCardHTML(sid)}</div></div>`;
   document.querySelectorAll('#acScaleInner .ac-sheet').forEach(fitAnnualSheet);
@@ -2469,6 +2470,8 @@ window.addEventListener('resize', fitAnnualPreview);
 
 async function printAnnualCards(studentIds) {
   if (!studentIds.length) return;
+  const _f = data.students.find(s => s.id === studentIds[0]);
+  if (_f && parseInt(_f.class) === 0 && window.prePrintReports) return window.prePrintReports(studentIds);
   await whenAnnualFontReady();
   const pages = buildFittedAnnualPages(studentIds);
   const printArea = document.getElementById('printArea');
@@ -2503,7 +2506,7 @@ function printAnnualOne() {
 function printAnnualClass() {
   const cls = document.getElementById('anClass').value;
   if (!cls) { showToast('শ্রেণি নির্বাচন করুন', 'warning'); return; }
-  const ids = data.students.filter(s => s.class == cls && isActiveStudent(s)).sort((a, b) => a.roll - b.roll).map(s => s.id);
+  const ids = data.students.filter(s => s.class == cls && isActiveStudent(s) && (cls !== '0' || s.preAge === '5+')).sort((a, b) => a.roll - b.roll).map(s => s.id);
   if (!ids.length) { showToast('এই শ্রেণিতে কোনো সক্রিয় শিক্ষার্থী নেই', 'warning'); return; }
   printAnnualCards(ids);
 }
