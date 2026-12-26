@@ -371,7 +371,9 @@
     const b = ageBox(); if (!b) return;
     const dob = parseDob($('stuDob').value);
     if (!dob) { b.textContent = ''; return; }
-    const ref = new Date(new Date().getFullYear(), 0, 1);
+    let yr = 0;
+    try { const m = toAscii((typeof schoolInfo !== 'undefined' && schoolInfo && schoolInfo.year) || '').match(/\d{4}/); if (m) yr = +m[0]; } catch (e) {}
+    const ref = new Date(yr || new Date().getFullYear(), 0, 1);
     if (dob > ref) { b.textContent = 'বয়স: ' + bnN(ref.getFullYear()) + ' সালের ১ জানুয়ারির পরে জন্ম'; return; }
     const a = ageOn(dob, ref);
     b.textContent = `বয়স: ${bnN(a.y)} বছর ${bnN(a.m)} মাস ${bnN(a.d)} দিন (১ জানুয়ারি ${bnN(ref.getFullYear())} অনুযায়ী)`;
