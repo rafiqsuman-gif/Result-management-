@@ -691,39 +691,41 @@ function runAnnualPromotion() {
     `এই কাজটি বাতিল করা যায় না — নিশ্চিত?`;
   if (!confirm(msg)) return;
 
-  Object.keys(promotingByClass).forEach(clsKey => {
-    const cls = parseInt(clsKey);
-    const group = promotingByClass[clsKey];
-    if (cls === 0) {
-      // প্রাক-প্রাথমিক: ৪+ → ৫+ (শ্রেণি একই), ৫+ → ১ম শ্রেণি
-      const rolls = (dest) => data.students.filter(x => isActiveStudent(x) && parseInt(x.class) === dest && !candidates.includes(x)).map(x => parseInt(x.roll) || 0);
-      const g4 = group.filter(x => preAgeOf(x) === '4+').sort((a, b) => a.roll - b.roll);
-      const g5 = group.filter(x => preAgeOf(x) === '5+').sort((a, b) => a.roll - b.roll);
-      // প্রাক-প্রাথমিকে রোল একই ক্রমে থাকে — ৪+ থেকে ৫+ এ গেলে রোল অপরিবর্তিত
-      g4.forEach(s => { if (data.preSheet) delete data.preSheet[s.id]; archiveStudentYear(s); s.preAge = '5+'; s.promotionMarked = undefined; });
-      let n1 = Math.max(0, ...rolls(1)) + 1;
-      g5.forEach(s => { if (data.preSheet) delete data.preSheet[s.id]; archiveStudentYear(s); s.class = 1; s.preAge = ''; s.roll = n1++; s.promotionMarked = undefined; });
-      return;
-    }
-    // মেধাক্রম অনুযায়ী সাজানো (চূড়ান্ত মূল্যায়নে সেরা অবস্থান আগে)
-    group.sort((a, b) => {
-      const pa = getClassPosition(a.id, cls, '3').position;
-      const pb = getClassPosition(b.id, cls, '3').position;
-      const na = typeof pa === 'number' ? pa : Infinity;
-      const nb = typeof pb === 'number' ? pb : Infinity;
-      return na - nb;
+  // মেধাক্রম অনুযায়ী সাজানোর কী: সব বিষয়ে কৃতকার্য → কম বিষয়ে অকৃতকার্য, তারপর মোট নম্বর (বেশি আগে), তারপর পুরনো রোল
+  const meritSort = (arr, cls) => {
+    const k = arr.map(s => {
+      const st = getStudentCompulsoryStats(s.id, '3', cls);
+      return { s, nf: st.failedSubjects ? st.failedSubjects.length : 0, v: getStudentRankValue(s.id, '3', cls) };
     });
-    const destClass = cls + 1;
-    const existingRolls = data.students
-      .filter(s => isActiveStudent(s) && parseInt(s.class) === destClass && !candidates.includes(s))
-      .map(s => parseInt(s.roll) || 0);
-    let nextRoll = existingRolls.length ? Math.max(...existingRolls) + 1 : 1;
-    group.forEach(s => {
-      archiveStudentYear(s);
-      s.class = destClass;
-      s.roll = nextRoll++;
-      s.promotionMarked = undefined;
+    k.sort((x, y) => {
+      if ((x.v == null) !== (y.v == null)) return x.v == null ? 1 : -1;
+      return (x.nf - y.nf) || ((y.v || 0) - (x.v || 0)) || ((parseInt(x.s.roll) || 0) - (parseInt(y.s.roll) || 0));
     });
+    return k.map(x => x.s);
+  };
+
+  // ফলাফল মোছার আগেই সব শ্রেণির নতুন রোল-ক্রম নির্ধারণ: উত্তীর্ণরা মেধাক্রমে আগে, শ্রেণিতে থেকে যাওয়ারা (অকৃতকার্য) মেধাক্রমে সবশেষে
+  const plan = []; // { dest, promoted:[...], retained:[...] }
+  for (let dest = 1; dest <= 5; dest++) {
+    let promoted;
+    if (dest === 1) promoted = (promotingByClass[0] || []).filter(x => preAgeOf(x) === '5+').sort((a, b) => (parseInt(a.roll) || 0) - (parseInt(b.roll) || 0));
+    else promoted = meritSort(promotingByClass[dest - 1] || [], dest - 1);
+    if (!promoted.length) continue;
+    const retained = meritSort(data.students.filter(x => isActiveStudent(x) && parseInt(x.class) === dest && !candidates.includes(x)), dest);
+    plan.push({ dest, promoted, retained });
+  }
+
+  // প্রাক-প্রাথমিক ৪+ → ৫+ (শ্রেণি ও রোল অপরিবর্তিত)
+  (promotingByClass[0] || []).filter(x => preAgeOf(x) === '4+').forEach(s => {
+    if (data.preSheet) delete data.preSheet[s.id];
+    archiveStudentYear(s); s.preAge = '5+'; s.promotionMarked = undefined;
+  });
+  (promotingByClass[0] || []).filter(x => preAgeOf(x) === '5+').forEach(s => { if (data.preSheet) delete data.preSheet[s.id]; });
+
+  plan.forEach(p => {
+    let n = 1;
+    p.promoted.forEach(s => { archiveStudentYear(s); s.class = p.dest; if (p.dest === 1) s.preAge = ''; s.roll = n++; s.promotionMarked = undefined; });
+    p.retained.forEach(s => { s.roll = n++; });
   });
 
   graduatingNow.forEach(s => {
