@@ -220,16 +220,16 @@
     return `
     ${P} .pr { position: relative !important; width: 297mm !important; height: 209.4mm !important; overflow: hidden !important; background: #fff !important; color: #000 !important; font-family: ${FONT} !important; padding: 4mm 9mm 0 !important; box-sizing: border-box !important; }
     ${P} .pr * { font-family: inherit !important; box-sizing: border-box !important; }
-    ${P} .pr-top { display: flex !important; align-items: center !important; justify-content: space-between !important; height: 17mm !important; }
-    ${P} .pr-top img { height: 16mm !important; width: auto !important; max-width: 24mm !important; object-fit: contain !important; }
+    ${P} .pr-top { display: flex !important; align-items: center !important; justify-content: space-between !important; height: 19mm !important; }
+    ${P} .pr-top img { height: 18mm !important; width: auto !important; max-width: 24mm !important; object-fit: contain !important; }
     ${P} .pr-sch { flex: 1 !important; text-align: center !important; padding: 0 4mm !important; }
     ${P} .pr-sch h1 { font-size: 19pt !important; font-weight: 800 !important; margin: 0 !important; line-height: 1.12 !important; }
     ${P} .pr-sch p { font-size: 10.5pt !important; margin: 0 !important; }
     ${P} .pr-title { background: #14b0ae !important; color: #fff !important; text-align: center !important; font-size: 16pt !important; font-weight: 700 !important; padding: 1.2mm 4px !important; margin-top: 1.5mm !important; ${PR} }
     ${P} .pr-line { display: flex !important; font-size: 12pt !important; margin: 2mm 0 1mm !important; gap: 6mm !important; }
-    ${P} .pr-line span { flex: 1 !important; white-space: nowrap !important; } ${P} .pr-line .rl { flex: 0 0 34mm !important; } ${P} .pr-line .cl { flex: 0 0 58mm !important; } ${P} .pr-line .ag { flex: 0 0 40mm !important; }
-    ${P} .pr-line i { font-style: normal !important; font-weight: 700 !important; display: inline-block !important; border-bottom: 1.3px dotted #000 !important; min-width: 62mm !important; padding: 0 6px !important; }
-    ${P} .pr-line .rl i { min-width: 18mm !important; } ${P} .pr-line .cl i { min-width: 36mm !important; } ${P} .pr-line .ag i { min-width: 22mm !important; }
+    ${P} .pr-line span { flex: 1 !important; white-space: nowrap !important; } ${P} .pr-line .rl { flex: 0 0 60mm !important; }
+    ${P} .pr-line i { font-style: normal !important; font-weight: 700 !important; display: inline-block !important; border-bottom: 1.3px dotted #000 !important; min-width: 90mm !important; padding: 0 6px !important; }
+    ${P} .pr-line .rl i { min-width: 28mm !important; }
     ${P} .pr-ins { font-size: 9.5pt !important; margin-bottom: 1mm !important; }
     ${P} .pr table { width: 100% !important; table-layout: fixed !important; border-collapse: collapse !important; }
     ${P} .pr th, ${P} .pr td { border: 1px solid #222 !important; padding: 0 !important; text-align: center !important; }
@@ -239,13 +239,13 @@
     ${P} .pr td.tm { background: #c9d3d3 !important; ${PR} }
     ${P} .pr td.sl { background: #f2f2f2 !important; font-size: 10pt !important; ${PR} }
     ${P} .pr .rot { writing-mode: vertical-rl !important; transform: rotate(180deg) !important; margin: 0 auto !important; white-space: nowrap !important; font-size: 9.5pt !important; height: 17mm !important; display: flex !important; align-items: center !important; justify-content: flex-start !important; }
-    ${P} .pr td { height: 6.6mm !important; }
+    ${P} .pr td { height: 6.9mm !important; }
     ${P} .pr td.ind { text-align: left !important; background: #f6f6f6 !important; ${PR} }
-    ${P} .pr td .c { display: flex !important; align-items: center !important; height: 6.6mm !important; padding: 0 4px !important; overflow: hidden !important; font-size: calc(9.5pt * var(--k, 1)) !important; line-height: 1.15 !important; }
+    ${P} .pr td .c { display: flex !important; align-items: center !important; height: 6.9mm !important; padding: 0 4px !important; overflow: hidden !important; font-size: calc(9.5pt * var(--k, 1)) !important; line-height: 1.15 !important; }
     ${P} .pr td .v { font-size: 11pt !important; font-weight: 700 !important; }
     ${P} .pr-note { font-size: 9pt !important; margin-top: 1mm !important; }
-    ${P} .pr-sig { position: absolute !important; left: 24mm !important; right: 24mm !important; bottom: 33mm !important; display: flex !important; justify-content: space-between !important; }
-    ${P} .pr-sig div { width: 62mm !important; text-align: center !important; border-top: 1.2px solid #000 !important; padding-top: 0.5mm !important; font-size: 11pt !important; }
+    ${P} .pr-sig { position: absolute !important; left: 24mm !important; right: 24mm !important; bottom: 30mm !important; display: flex !important; justify-content: space-between !important; }
+    ${P} .pr-sig div { width: 56mm !important; text-align: center !important; border-top: 1px solid #000 !important; padding-top: 0.5mm !important; font-size: 11pt !important; }
     ${P} .pr-ft { position: absolute !important; left: 0 !important; bottom: 0 !important; width: 297mm !important; height: 27.5mm !important; }
     ${P} .pr-ft img { width: 100% !important; height: 100% !important; display: block !important; }
     `;
@@ -261,7 +261,7 @@
     return `<div class="pr">
       <div class="pr-top"><img src="bd-emblem.png" alt=""><div class="pr-sch"><h1>${esc(h.name)}</h1><p>${esc(h.addr)}</p></div><img src="dpe-logo.png" alt=""></div>
       <div class="pr-title">শিখন অগ্রগতি প্রতিবেদন</div>
-      <div class="pr-line"><span>শিশুর নাম <i>${esc(s.name)}</i></span><span class="rl">রোল <i>${bn(s.roll)}</i></span><span class="cl">শ্রেণি <i>প্রাক-প্রাথমিক</i></span><span class="ag">বয়স <i>${bn(s.preAge || '৫+')} বছর</i></span></div>
+      <div class="pr-line"><span>শিশুর নাম <i>${esc(s.name)}</i></span><span class="rl">রোল <i>${bn(s.roll)}</i></span></div>
       <div class="pr-ins">(প্রতিটি সূচকের ক্ষেত্রে <b>ক</b> অথবা <b>খ</b> লেখা হয়েছে। এক্ষেত্রে <b>ক = ভালো</b>, <b>খ = উন্নতির প্রয়োজন</b>)</div>
       <table><colgroup><col style="width:9mm"><col style="width:104mm">${COLS.map(() => '<col>').join('')}</colgroup>
         <thead><tr><th>ক্র.</th><th class="ihd">অগ্রগতি পরিমাপক সূচক</th>${COLS.map((c, i) => `<th class="${TERMC.includes(i) ? 'tm' : ''}"><div class="rot">${c}</div></th>`).join('')}</tr></thead>
