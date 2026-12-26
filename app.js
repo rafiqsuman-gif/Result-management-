@@ -700,9 +700,9 @@ function runAnnualPromotion() {
       const g4 = group.filter(x => preAgeOf(x) === '4+').sort((a, b) => a.roll - b.roll);
       const g5 = group.filter(x => preAgeOf(x) === '5+').sort((a, b) => a.roll - b.roll);
       // প্রাক-প্রাথমিকে রোল একই ক্রমে থাকে — ৪+ থেকে ৫+ এ গেলে রোল অপরিবর্তিত
-      g4.forEach(s => { archiveStudentYear(s); s.preAge = '5+'; s.promotionMarked = undefined; });
+      g4.forEach(s => { if (data.preSheet) delete data.preSheet[s.id]; archiveStudentYear(s); s.preAge = '5+'; s.promotionMarked = undefined; });
       let n1 = Math.max(0, ...rolls(1)) + 1;
-      g5.forEach(s => { archiveStudentYear(s); s.class = 1; s.preAge = ''; s.roll = n1++; s.promotionMarked = undefined; });
+      g5.forEach(s => { if (data.preSheet) delete data.preSheet[s.id]; archiveStudentYear(s); s.class = 1; s.preAge = ''; s.roll = n1++; s.promotionMarked = undefined; });
       return;
     }
     // মেধাক্রম অনুযায়ী সাজানো (চূড়ান্ত মূল্যায়নে সেরা অবস্থান আগে)
@@ -1301,6 +1301,7 @@ function clearResultForm() {
 function meritInputs() {
   const cls = parseInt((document.getElementById('reportClass') || {}).value);
   const term = (document.getElementById('reportTerm') || {}).value || '1';
+  if (cls === 0 && typeof window.preShowMerit === 'function') return { cls: 0, term };
   if (!cls) { showToast('প্রথমে শ্রেণি নির্বাচন করুন', 'warning'); return null; }
   return { cls, term };
 }
@@ -1344,6 +1345,7 @@ function meritCells(r) {
 // স্ক্রিনে মেধা তালিকা দেখানো
 function showMeritList() {
   const inp = meritInputs(); if (!inp) return;
+  if (inp.cls === 0) return window.preShowMerit(inp.term);
   const m = buildMerit(inp.cls, inp.term); if (!m) return;
   const body = m.list.map(r => { const c = meritCells(r); return `<tr class="${r.rank === 1 ? 'top1' : r.rank === 2 ? 'top2' : r.rank === 3 ? 'top3' : ''}"><td class="rk">${c.rank}</td><td>${c.roll}</td><td class="nm">${c.name}</td><td>${c.total}</td><td>${c.avg}</td><td>${c.lvl}</td><td class="${c.fail ? 'fl' : 'ok'}">${c.res}</td></tr>`; }).join('');
   document.getElementById('reportContainer').innerHTML = `
@@ -1355,6 +1357,7 @@ function showMeritList() {
 
 async function printMeritList() {
   const inp = meritInputs(); if (!inp) return;
+  if (inp.cls === 0) return window.prePrintMerit(inp.term);
   const m = buildMerit(inp.cls, inp.term); if (!m) return;
   const { cls, term, peers, full, list } = m;
   const ROWS = 22;
@@ -3000,6 +3003,7 @@ function getCoMarkDisplay(m) {
 function generateClassReport() {
   const cls = document.getElementById('reportClass').value;
   const term = document.getElementById('reportTerm').value;
+  if (cls === '0') { showToast('\u09aa\u09cd\u09b0\u09be\u0995-\u09aa\u09cd\u09b0\u09be\u09a5\u09ae\u09bf\u0995\u09c7\u09b0 \u099c\u09a8\u09cd\u09af \u09ae\u09c7\u09a7\u09be \u09a4\u09be\u09b2\u09bf\u0995\u09be \u09ac\u09be\u099f\u09a8 \u09ac\u09cd\u09af\u09ac\u09b9\u09be\u09b0 \u0995\u09b0\u09c1\u09a8', 'info'); return; }
   if (!cls) {
     showToast('\u09b6\u09cd\u09b0\u09c7\u09a3\u09bf \u09a8\u09bf\u09b0\u09cd\u09ac\u09be\u099a\u09a8 \u0995\u09b0\u09c1\u09a8', 'warning');
     return;
@@ -3120,6 +3124,7 @@ function generateClassReport() {
 async function printClassPDF() {
   const cls = document.getElementById('reportClass').value;
   const term = document.getElementById('reportTerm').value;
+  if (cls === '0') { showToast('\u09aa\u09cd\u09b0\u09be\u0995-\u09aa\u09cd\u09b0\u09be\u09a5\u09ae\u09bf\u0995\u09c7\u09b0 \u099c\u09a8\u09cd\u09af \u09ae\u09c7\u09a7\u09be \u09a4\u09be\u09b2\u09bf\u0995\u09be \u09ac\u09be\u099f\u09a8 \u09ac\u09cd\u09af\u09ac\u09b9\u09be\u09b0 \u0995\u09b0\u09c1\u09a8', 'info'); return; }
   if (!cls) {
     showToast('\u09b6\u09cd\u09b0\u09c7\u09a3\u09bf \u09a8\u09bf\u09b0\u09cd\u09ac\u09be\u099a\u09a8 \u0995\u09b0\u09c1\u09a8', 'warning');
     return;

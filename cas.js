@@ -148,7 +148,7 @@
 
   /* ---------- UI ---------- */
   function loadUi() {
-    try { const u = JSON.parse(localStorage.getItem(UI_KEY) || 'null'); if (u) { ui.cls = u.cls || 1; ui.subject = u.subject || 'english'; ui.term = u.term >= 0 && u.term < 3 ? u.term : 0; ui.asm = u.asm === 1 ? 1 : 0; } } catch (e) { }
+    try { const u = JSON.parse(localStorage.getItem(UI_KEY) || 'null'); if (u) { ui.cls = u.cls === 0 ? 0 : (u.cls || 1); ui.subject = u.subject || 'english'; ui.term = u.term >= 0 && u.term < 3 ? u.term : 0; ui.asm = u.asm === 1 ? 1 : 0; } } catch (e) { }
   }
   function saveUi() { try { localStorage.setItem(UI_KEY, JSON.stringify({ cls: ui.cls, subject: ui.subject, term: ui.term, asm: ui.asm })); } catch (e) { } }
 
@@ -157,6 +157,8 @@
     root.dataset.built = '1';
     root.innerHTML = `
       <div class="cas-chips" id="casClasses"></div>
+      <div id="casPre" style="display:none"></div>
+      <div id="casMain">
       <div class="cas-chips" id="casSubjects"></div>
       <div class="cas-terms" id="casTerms"></div>
       <div class="cas-terms cas-asms" id="casAsms"></div>
@@ -172,6 +174,7 @@
       <div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center">
         <button class="btn btn-primary btn-sm" id="casSyncAll">🔄 সব ঘর রেজাল্ট এন্ট্রিতে আবার সিঙ্ক করুন</button>
         <small style="opacity:.75">প্রতিটি ঘর বদলালে মোট নিজে থেকেই রেজাল্ট এন্ট্রির ধারাবাহিকে যুক্ত হয়।</small>
+      </div>
       </div>`;
 
     $('casClasses').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; ui.cls = +b.dataset.c; ui.search = ''; $('casSearch').value = ''; fixSubject(); saveUi(); renderAll(); });
@@ -190,11 +193,12 @@
   }
 
   function fixSubject() {
+    if (ui.cls === 0) return;
     const ids = subjectsOf(ui.cls).map(s => s.id);
     if (ids.indexOf(ui.subject) < 0) ui.subject = ids.indexOf('english') >= 0 ? 'english' : ids[0];
   }
   function renderClasses() {
-    $('casClasses').innerHTML = [1, 2, 3, 4, 5].map(c => `<button class="cas-chip${c === ui.cls ? ' on' : ''}" data-c="${c}">${CLASS_NAMES[c]}</button>`).join('');
+    $('casClasses').innerHTML = [1, 2, 3, 4, 5].map(c => `<button class="cas-chip${c === ui.cls ? ' on' : ''}" data-c="${c}">${CLASS_NAMES[c]}</button>`).concat([`<button class="cas-chip${ui.cls === 0 ? ' on' : ''}" data-c="0">প্রাক-প্রাথমিক ৫+</button>`]).join('');
   }
   function renderSubjects() {
     $('casSubjects').innerHTML = subjectsOf(ui.cls).map(s => `<button class="cas-chip cas-subj${s.id === ui.subject ? ' on' : ''}" data-s="${s.id}">${esc(subjName(ui.cls, s))}</button>`).join('');
@@ -264,7 +268,12 @@
     $('casMetaR').textContent = `নম্বর দেওয়া হয়েছে: ${bnDigits(done)}/${bnDigits(total)} জন`;
     $('casScheme').textContent = `প্রতিটি ধারাবাহিক মূল্যায়ন মোট ${bnDigits(contMax(ui.cls))} (${fieldMax(ui.cls).map(bnDigits).join('+')}); দুটির গড় সামষ্টিক মূল্যায়নের "ধারাবাহিক" ঘরে যায়`;
   }
-  function renderAll() { renderClasses(); renderSubjects(); renderTerms(); renderAsms(); renderGrid(); }
+  function renderAll() {
+    renderClasses();
+    const pre = ui.cls === 0;
+    $('casMain').style.display = pre ? 'none' : ''; $('casPre').style.display = pre ? '' : 'none';
+    if (pre) { if (window.preRender) window.preRender($('casPre')); return; }
+    renderSubjects(); renderTerms(); renderAsms(); renderGrid(); }
 
   /* ---------- গ্রিডের ইভেন্ট (এক্সেলের মতো) ---------- */
   function focusCell(r, c) { const el = document.querySelector('#casGrid input.cas-cell[data-r="' + r + '"][data-c="' + c + '"]'); if (el) { el.focus(); return true; } return false; }
