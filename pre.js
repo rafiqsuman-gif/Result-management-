@@ -330,3 +330,116 @@
   `;
   document.head.appendChild(css);
 })();
+
+/* ---------- শিক্ষার্থী ফরম: জন্ম তারিখ → বয়স/ক্যাটাগরি, ছবি ক্রপ ---------- */
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const B = '০১২৩৪৫৬৭৮৯';
+  const bnN = n => String(n).replace(/\d/g, d => B[d]);
+  const toAscii = s => String(s || '').replace(/[০-৯]/g, d => B.indexOf(d));
+  const MON = ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'];
+
+  function parseDob(v) {
+    const t = toAscii(v).trim(); let m;
+    let y, mo, d;
+    if ((m = t.match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})$/))) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+    else if ((m = t.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/))) { d = +m[1]; mo = +m[2]; y = +m[3]; }
+    else return null;
+    const dt = new Date(y, mo - 1, d);
+    if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return null;
+    return dt;
+  }
+  // বয়স গণনা: ১ জানুয়ারি (চলতি বছর) তারিখ অনুযায়ী
+  function ageOn(dob, ref) {
+    let y = ref.getFullYear() - dob.getFullYear(), m = ref.getMonth() - dob.getMonth(), d = ref.getDate() - dob.getDate();
+    if (d < 0) { m--; d += new Date(ref.getFullYear(), ref.getMonth(), 0).getDate(); }
+    if (m < 0) { y--; m += 12; }
+    return { y, m, d };
+  }
+  function ageBox() {
+    let b = $('stuDobAge');
+    if (!b) {
+      const inp = $('stuDob'); if (!inp) return null;
+      b = document.createElement('div'); b.id = 'stuDobAge';
+      b.style.cssText = 'margin-top:5px;font-size:.84rem;font-weight:600;color:#3730a3;min-height:1.1em';
+      inp.parentNode.appendChild(b);
+    }
+    return b;
+  }
+  function updateAge(autoSelect) {
+    const b = ageBox(); if (!b) return;
+    const dob = parseDob($('stuDob').value);
+    if (!dob) { b.textContent = ''; return; }
+    const ref = new Date(new Date().getFullYear(), 0, 1);
+    if (dob > ref) { b.textContent = 'বয়স: ' + bnN(ref.getFullYear()) + ' সালের ১ জানুয়ারির পরে জন্ম'; return; }
+    const a = ageOn(dob, ref);
+    b.textContent = `বয়স: ${bnN(a.y)} বছর ${bnN(a.m)} মাস ${bnN(a.d)} দিন (১ জানুয়ারি ${bnN(ref.getFullYear())} অনুযায়ী)`;
+    if (autoSelect && $('stuClass') && $('stuClass').value === '0' && $('stuPreAge')) {
+      $('stuPreAge').value = a.y >= 5 ? '5+' : '4+';
+    }
+  }
+  function wire() {
+    const dob = $('stuDob'); if (!dob || dob.dataset.ageWired) return;
+    dob.dataset.ageWired = '1';
+    ['input', 'change', 'blur'].forEach(e => dob.addEventListener(e, () => updateAge(true)));
+    const cl = $('stuClass'); if (cl) cl.addEventListener('change', () => updateAge(true));
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire();
+  const _open = window.openStudentModal;
+  if (typeof _open === 'function') window.openStudentModal = function () { const r = _open.apply(this, arguments); wire(); updateAge(false); return r; };
+
+  /* ---- ছবি ক্রপ ---- */
+  window.onStuPhotoPick = function (inp) {
+    const f = inp.files && inp.files[0]; if (!f) return;
+    const url = URL.createObjectURL(f); const img = new Image();
+    img.onload = () => { inp.value = ''; openCrop(img, url); };
+    img.onerror = () => { URL.revokeObjectURL(url); inp.value = ''; if (typeof showToast === 'function') showToast('ছবিটি পড়া যায়নি', 'error'); };
+    img.src = url;
+  };
+  function openCrop(img, url) {
+    const FW = Math.min(260, Math.floor(window.innerWidth * 0.75)), FH = Math.round(FW * 4 / 3);
+    const ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(10,12,30,.82);display:flex;align-items:center;justify-content:center;padding:12px';
+    ov.innerHTML = `<div style="background:#fff;color:#1e1b4b;border-radius:18px;padding:14px;max-width:96vw;text-align:center;font-family:inherit">
+      <div style="font-weight:700;margin-bottom:8px">✂️ ছবি ক্রপ করুন</div>
+      <div id="cpFrame" style="width:${FW}px;height:${FH}px;margin:0 auto;overflow:hidden;position:relative;border-radius:10px;background:#000;touch-action:none;cursor:grab;outline:2px solid #6366f1"></div>
+      <div style="font-size:.78rem;margin:8px 0 2px;opacity:.75">ছবি টেনে সরান, নিচের স্লাইডার দিয়ে ছোট-বড় করুন</div>
+      <input id="cpZoom" type="range" min="1" max="4" step="0.01" value="1" style="width:${FW}px">
+      <div style="display:flex;gap:8px;justify-content:center;margin-top:8px">
+        <button type="button" id="cpCancel" class="btn btn-secondary">বাতিল</button>
+        <button type="button" id="cpOk" class="btn btn-primary">✂️ ক্রপ করুন</button></div></div>`;
+    document.body.appendChild(ov);
+    const fr = ov.querySelector('#cpFrame'), zm = ov.querySelector('#cpZoom');
+    img.style.cssText = 'position:absolute;left:0;top:0;max-width:none;transform-origin:0 0;user-select:none;-webkit-user-drag:none;pointer-events:none';
+    fr.appendChild(img);
+    const s0 = Math.max(FW / img.naturalWidth, FH / img.naturalHeight);
+    let z = 1, ox = (FW - img.naturalWidth * s0) / 2, oy = (FH - img.naturalHeight * s0) / 2;
+    const clamp = () => {
+      const s = s0 * z, w = img.naturalWidth * s, h = img.naturalHeight * s;
+      ox = Math.min(0, Math.max(FW - w, ox)); oy = Math.min(0, Math.max(FH - h, oy));
+    };
+    const draw = () => { clamp(); img.style.transform = `translate(${ox}px,${oy}px) scale(${s0 * z})`; };
+    const setZoom = nz => { // ফ্রেমের কেন্দ্র ধরে জুম
+      const cx = FW / 2, cy = FH / 2, k = nz / z; ox = cx - (cx - ox) * k; oy = cy - (cy - oy) * k; z = nz; zm.value = z; draw();
+    };
+    zm.addEventListener('input', () => setZoom(+zm.value));
+    fr.addEventListener('wheel', e => { e.preventDefault(); setZoom(Math.min(4, Math.max(1, z + (e.deltaY < 0 ? 0.1 : -0.1)))); }, { passive: false });
+    let drag = null;
+    fr.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, ox, oy }; fr.setPointerCapture(e.pointerId); fr.style.cursor = 'grabbing'; });
+    fr.addEventListener('pointermove', e => { if (!drag) return; ox = drag.ox + e.clientX - drag.x; oy = drag.oy + e.clientY - drag.y; draw(); });
+    const end = () => { drag = null; fr.style.cursor = 'grab'; };
+    fr.addEventListener('pointerup', end); fr.addEventListener('pointercancel', end);
+    draw();
+    const close = () => { URL.revokeObjectURL(url); ov.remove(); };
+    ov.querySelector('#cpCancel').onclick = close;
+    ov.querySelector('#cpOk').onclick = () => {
+      const W = 180, H = 240, c = document.createElement('canvas'); c.width = W; c.height = H;
+      const x = c.getContext('2d'), s = s0 * z;
+      x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+      x.drawImage(img, -ox / s, -oy / s, FW / s, FH / s, 0, 0, W, H);
+      stuPhotoData = c.toDataURL('image/jpeg', 0.82);
+      close(); if (typeof renderStuPhoto === 'function') renderStuPhoto();
+    };
+  }
+})();

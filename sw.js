@@ -1,4 +1,4 @@
-const CACHE_NAME = 'irmps-result-v69';
+const CACHE_NAME = 'irmps-result-v70';
 const ASSETS = [
   './index.html',
   './style.css',
