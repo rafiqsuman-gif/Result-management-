@@ -1,4 +1,4 @@
-const CACHE_NAME = 'irmps-result-v66';
+const CACHE_NAME = 'irmps-result-v68';
 const ASSETS = [
   './index.html',
   './style.css',
@@ -7,6 +7,7 @@ const ASSETS = [
   './drive-backup.js',
   './cas.js',
   './pre.js',
+  './pre-footer.png',
   './sam.js',
   './sam.css',
   './cas-base.js',
