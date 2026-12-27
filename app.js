@@ -662,6 +662,11 @@ function archiveStudentYear(s) {
   delete data.results[`${s.id}_1`];
   delete data.results[`${s.id}_2`];
   delete data.results[`${s.id}_3`];
+  // ধারাবাহিক মূল্যায়ন পেইজের এন্ট্রিও (ধারাবাহিক-১/২, অনুপস্থিতি) ইতিহাসে রেখে নতুন শ্রেণির জন্য খালি করা
+  const h = s.academicHistory[s.academicHistory.length - 1];
+  ['cas', 'cas2', 'casAbs'].forEach(k => {
+    if (data[k] && data[k][s.id]) { (h.cas = h.cas || {})[k] = data[k][s.id]; delete data[k][s.id]; }
+  });
 }
 
 // বার্ষিক প্রমোশন কার্যকর — চিহ্নিত (checked) সক্রিয় শিক্ষার্থীদের পরবর্তী শ্রেণিতে (মেধাক্রম অনুযায়ী রোল) অথবা
